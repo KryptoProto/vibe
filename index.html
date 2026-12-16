@@ -51,6 +51,7 @@ button:disabled { opacity: .55; cursor: default; }
 .say strong { color: var(--white); font-weight: 600; }
 .say .goal { color: var(--pink); }
 .key { display: flex; flex-wrap: wrap; gap: 6px 26px; list-style: none; font-size: 15px; color: var(--soft); }
+.key.below { margin-top: 14px; }
 .key li { display: flex; align-items: center; gap: 9px; }
 .key i { width: 11px; height: 11px; border-radius: 50%; background: var(--c, var(--blue)); }
 .key .today { background: rgba(91, 206, 250, .16); border: 2px solid var(--blue); }
@@ -163,10 +164,12 @@ td:first-child { font-weight: 600; }
     <section class="part" id="activity">
       <div class="head"><div><h2><label for="metric">Daily activity</label></h2><p class="fx-sub">X analytics through <span data-draw="through">—</span></p></div>
         <select id="metric"><option>Impressions</option><option>New follows</option><option>Unfollows</option><option>Profile visits</option><option>Likes</option><option>Engagements</option><option>Replies</option><option>Reposts</option><option>Bookmarks</option><option>Video views</option></select></div>
+      <ul class="key below" data-draw="activityKey"></ul>
       <div class="fx-chart fx-mid" data-draw="activity"></div>
     </section>
     <section class="part" id="weekday-pattern">
       <div class="head"><div><h2>Best weekdays</h2><p class="fx-sub">Typical gain, from <span data-draw="fullDays">—</span> full days</p></div></div>
+      <ul class="key below"><li><i></i>Typical gain</li><li><i style="--c:var(--pink)"></i>Best day</li></ul>
       <div class="fx-chart fx-mid" data-draw="weekdays"></div>
     </section>
   </div>
@@ -669,6 +672,15 @@ app.draw('activity', (el) => {
   }).on('pointerleave', () => { svg.selectAll('rect').style('opacity', null); tip.hide(); });
 });
 document.getElementById('metric').onchange = () => app.render();
+app.draw('activityKey', (el) => {
+  const every = imported(el);
+  if (!every) return;
+  const name = document.getElementById('metric').value, data = recent(every, (d) => +when(d.date + 'T00:00:00')), peak = d3.greatest(data, (d) => d[name]);
+  const item = (text, color) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', color); li.append(dot, text); el.append(li); };
+  if (name === 'Unfollows') return item('Unfollows each day', 'var(--pink)');
+  item(name + ' each day', 'var(--blue)');
+  if (peak[name] > 0) item('Highest: ' + int(peak[name]) + ' on ' + day(peak.date), 'var(--pink)');
+});
 app.draw('through', (el) => { const d = imported(el); el.textContent = d ? day(d[d.length - 1].date) : '—'; });
 const fill = (el, rows) => rows.forEach((cells) => { const tr = el.insertRow(); cells.forEach((c) => { tr.insertCell().textContent = c; }); });
 app.draw('months', (el) => {
