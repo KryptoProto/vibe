@@ -74,6 +74,9 @@ button:disabled { opacity: .6; cursor: default; }
 .gate h1 { font: 400 32px/1.2 var(--font-serif); margin: 0; }
 .gate p { margin: 0; max-width: 42ch; font-size: 15px; line-height: 1.5; color: #a3aac2; }
 .gate button { background: #5BCEFA; border-color: #5BCEFA; color: #0c0e18; font-size: 16px; padding: 12px 22px; }
+.pick { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
+.pick select { font: 14px var(--font-sans); color: #f1f3fb; background: #0c0e18; border: 1px solid #3a4160; border-radius: 8px; padding: 8px 10px; }
+.pick select:focus-visible { outline: 2px solid #5BCEFA; outline-offset: 2px; }
 .gate form { display: grid; gap: 14px; width: min(300px, 84vw); text-align: left; }
 .gate label { display: grid; gap: 6px; font-size: 14px; color: #a3aac2; }
 .gate input { font: 16px var(--font-sans); padding: 11px 12px; border-radius: 8px; border: 1px solid #3a4160; background: #151827; color: #f1f3fb; width: 100%; box-sizing: border-box; }
@@ -93,7 +96,7 @@ button:disabled { opacity: .6; cursor: default; }
 <main class="fx" id="page" hidden><div class="fx-in">
   <header class="top"><div>
     <h1 class="fx-title" id="top-title">X follower growth</h1>
-    <p class="fx-lede">@<span data-draw="account">—</span> is <b data-draw="gainText">—</b> in <b data-draw="trackedFor">—</b> of tracking.</p>
+    <p class="fx-lede">@<span data-draw="account">—</span> went from <b data-draw="startText">—</b> to <b data-draw="followers">—</b> followers since <b data-draw="startDay">—</b>.</p>
   </div><div class="acts"><button type="button" id="refresh">Refresh</button><button type="button" id="signout">Sign out</button></div></header>
   <p class="note" id="note" role="status" hidden></p>
 
@@ -114,6 +117,32 @@ button:disabled { opacity: .6; cursor: default; }
     </section>
   </div>
 
+  <section class="fx-card" id="history">
+    <h2 class="fx-h">Total followers</h2>
+    <p class="fx-sub">Imported days are estimates, counted back from your first logged reading using daily follows and unfollows.</p>
+    <div class="fx-chart fx-tall" data-draw="history"></div>
+    <ul class="fx-key"><li><i class="k-up"></i>Estimated from X analytics</li><li><i class="k-down"></i>Logged by your tracker</li></ul>
+  </section>
+
+  <section class="fx-card" id="activity">
+    <div class="pick"><h2 class="fx-h"><label for="metric">Daily activity</label></h2>
+      <select id="metric"><option>Impressions</option><option>New follows</option><option>Unfollows</option><option>Profile visits</option><option>Likes</option><option>Engagements</option><option>Replies</option><option>Reposts</option><option>Bookmarks</option><option>Video views</option></select></div>
+    <p class="fx-sub">From your X analytics export, through <span data-draw="through">—</span>.</p>
+    <div class="fx-chart fx-mid" data-draw="activity"></div>
+  </section>
+
+  <div class="fx-row">
+    <section class="fx-card" id="months">
+      <h2 class="fx-h">Month by month</h2>
+      <div class="fx-scroll"><table class="fx-table"><thead><tr><th>Month</th><th>Followers</th><th>Impressions</th><th>Per 1,000 views</th></tr></thead><tbody data-draw="months"></tbody></table></div>
+      <p class="fx-sub" style="margin-top:12px">“Per 1,000 views” is followers gained for every 1,000 impressions.</p>
+    </section>
+    <section class="fx-card" id="best-days">
+      <h2 class="fx-h">Your biggest days</h2>
+      <div class="fx-scroll"><table class="fx-table"><thead><tr><th>Day</th><th>Followers</th><th>Impressions</th></tr></thead><tbody data-draw="best"></tbody></table></div>
+    </section>
+  </div>
+
   <section class="fx-card" id="over-time" >
     <h2 class="fx-h">Every reading over time</h2>
     <p class="fx-sub">Point at the line to see any reading. The scale starts near your lowest reading, not at zero.</p>
@@ -123,13 +152,13 @@ button:disabled { opacity: .6; cursor: default; }
   <div class="fx-row">
     <section class="fx-card" id="daily-growth" >
       <h2 class="fx-h">Followers gained per day</h2>
-      <p class="fx-sub">From a day's first reading to the next day's first reading, last 30 days.</p>
+      <p class="fx-sub">Last 30 days. Imported days run on X's clock, from 5 PM to 5 PM Mountain in winter.</p>
       <div class="fx-chart fx-mid" data-draw="days"></div>
       <ul class="fx-key"><li><i class="k-up"></i>Gained</li><li><i class="k-down"></i>Lost</li><li><i class="k-part"></i>Partial day</li></ul>
     </section>
     <section class="fx-card" id="weekday-pattern" >
       <h2 class="fx-h">Which weekdays grow most</h2>
-      <p class="fx-sub">Average gain per full day. Full days counted so far: <span data-draw="fullDays">—</span>. The first and current days are left out because they're partial.</p>
+      <p class="fx-sub">The middle value for each weekday, so one viral day doesn't skew it. Full days counted: <span data-draw="fullDays">—</span>.</p>
       <div class="fx-chart fx-mid" data-draw="weekdays"></div>
     </section>
   </div>
@@ -223,7 +252,7 @@ app.calc('readings', {
     return rows.map((r, i) => ({...r, change: i ? r.followers - rows[i - 1].followers : null}));
   }
 });
-app.calc('days', {
+app.calc('logdays', {
   inputs: ['readings'], title: 'Growth per day', description: "From a day's first reading to the next day's first. The current day runs to its latest reading.",
   fn: (readings) => {
     const start = new Map();
@@ -238,15 +267,43 @@ app.calc('days', {
     });
   }
 });
+app.loader('analytics', {fn: ({answer}) => {
+  const [head, ...body] = answer.values || [];
+  if (!head) return [];
+  return body.filter((r) => r[0]).map((r) => {
+    const o = {date: r[0]};
+    head.forEach((name, i) => { if (i) o[name] = Number(String(r[i] || 0).replace(/,/g, '')); });
+    o.net = o['New follows'] - o.Unfollows;
+    return o;
+  }).sort((a, b) => a.date < b.date ? -1 : 1);
+}});
+// Counts back from the first logged reading. X's days end at midnight UTC, 7 hours ahead of Mountain Standard Time.
+app.calc('history', {inputs: ['analytics', 'readings'], fn: (analytics, readings) => {
+  if (!readings.length) return [];
+  const cut = new Date(Date.parse(readings[0].at + 'Z') + 7 * 36e5).toISOString().slice(0, 10);
+  let total = readings[0].followers;
+  return analytics.filter((d) => d.date < cut).reverse().map((d) => { const row = {date: d.date, total, net: d.net}; total -= d.net; return row; }).reverse();
+}});
+app.calc('span', {inputs: ['history', 'readings'], fn: (history, readings) => {
+  const h = history[0], r = readings[0];
+  if (!r) return [];
+  return [h ? {startText: 'about ' + (h.total - h.net).toLocaleString('en-US'), startDay: h.date} : {startText: r.followers.toLocaleString('en-US'), startDay: r.date}];
+}});
+// Imported days first, then the tracker's own days after the import ends.
+app.calc('days', {inputs: ['logdays', 'analytics'], fn: (logdays, analytics) => {
+  const end = analytics.length ? analytics[analytics.length - 1].date : '';
+  const weekday = (date) => new Date(date + 'T00:00:00Z').toLocaleDateString('en-US', {weekday: 'long', timeZone: 'UTC'});
+  return [...analytics.map((d) => ({date: d.date, weekday: weekday(d.date), growth: d.net, kind: 'full'})), ...logdays.filter((d) => d.date > end)];
+}});
 app.calc('weekdays', {
   inputs: ['days'], title: 'Average growth by weekday', description: 'Full days only.',
   fn: (days) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((weekday) => {
     const full = days.filter((d) => d.kind === 'full' && d.weekday === weekday);
-    return {weekday, average: full.length ? full.reduce((s, d) => s + d.growth, 0) / full.length : null, days: full.length};
+    return {weekday, average: full.length ? d3.median(full, (d) => d.growth) : null, days: full.length};
   })
 });
 app.calc('summary', {
-  inputs: ['readings', 'days'], title: 'Where the count stands', description: 'Latest reading against the first one, and against the start of its day.',
+  inputs: ['readings', 'logdays'], title: 'Where the count stands', description: 'Latest reading against the first one, and against the start of its day.',
   fn: (readings, days) => {
     if (!readings.length) return [];
     const first = readings[0], last = readings[readings.length - 1];
@@ -274,7 +331,7 @@ app.calc('milestone', {
     const pace = week.length === 7 ? week.reduce((s, d) => s + d.growth, 0) / 7 : null;
     const eta = pace == null ? 'needs 7 full days of readings'
       : pace <= 0 ? 'not at the current pace'
-      : new Date(Date.parse(last.date + 'T00:00:00Z') + Math.ceil((next - now) / pace) * 864e5).toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric'});
+      : new Date(Date.parse(last.date + 'T00:00:00Z') + Math.ceil((next - now) / pace) * 864e5).toLocaleDateString('en-US', {timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric'}) + ', at your average for the last 7 full days';
     return [{prev, next, toGo: next - now, percent: (now - prev) / every * 100, pace, eta, fullDays: full.length}];
   }
 });
@@ -410,7 +467,7 @@ app.draw('weekdays', (el) => {
   const vals = data.map((d) => d.average ?? 0), lo = Math.min(0, d3.min(vals)), hi = Math.max(0, d3.max(vals));
   const x = d3.scaleLinear([lo, hi > lo ? hi : 1], [l, w - r]), y = d3.scaleBand(data.map((d) => d.weekday), [4, h - 4]).padding(0.35);
   const counted = data.some((d) => d.days);
-  const svg = svgIn(el, w, h, counted ? 'Bar chart of average followers gained by weekday' : 'No full days counted yet for any weekday');
+  const svg = svgIn(el, w, h, counted ? 'Bar chart of typical followers gained by weekday' : 'No full days counted yet for any weekday');
   const g = svg.append('g').selectAll('g').data(data).join('g').attr('transform', (d) => 'translate(0,' + y(d.weekday) + ')');
   const mid = y.bandwidth() / 2;
   g.append('text').attr('y', mid).attr('dy', '.35em').text((d) => d.weekday);
@@ -418,7 +475,70 @@ app.draw('weekdays', (el) => {
   g.filter((d) => d.days).append('rect').attr('x', (d) => Math.min(x(0), x(d.average))).attr('width', (d) => Math.max(1, Math.abs(x(d.average) - x(0)))).attr('height', y.bandwidth()).attr('rx', 3).style('fill', (d) => d.average < 0 ? 'var(--pink)' : 'var(--blue)');
   g.append('text').attr('class', (d) => d.days ? 'hi' : null).attr('x', w - r + 10).attr('y', mid).attr('dy', '.35em').text((d) => d.days ? (d.average > 0 ? '+' : d.average < 0 ? '−' : '') + one(Math.abs(d.average)) : '—');
   const tip = tooltip(el);
-  g.style('pointer-events', 'all').on('pointermove pointerdown', (e, d) => tip.show(w / 2, y(d.weekday), d.days ? 'Average ' + (d.average < 0 ? '−' : '+') + one(Math.abs(d.average)) + ' per ' + d.weekday : 'No full ' + d.weekday + ' yet', d.days + (d.days === 1 ? ' full day' : ' full days') + ' counted')).on('pointerleave', tip.hide);
+  g.style('pointer-events', 'all').on('pointermove pointerdown', (e, d) => tip.show(w / 2, y(d.weekday), d.days ? 'Typical ' + d.weekday + ': ' + (d.average < 0 ? '−' : '+') + one(Math.abs(d.average)) : 'No full ' + d.weekday + ' yet', d.days + (d.days === 1 ? ' full day' : ' full days') + ' counted')).on('pointerleave', tip.hide);
+});
+
+const day = (date) => dayFmt(when(date + 'T00:00:00'));
+value('span', 'startText'); value('span', 'startDay', day);
+// Hides a whole card when there is no imported data, and returns the rows when there is.
+function imported(el, source = 'analytics') {
+  const s = app.data(source), has = s.status === 'ok' && s.data.length > 0;
+  el.closest('section').hidden = !has;
+  if (el.tagName !== 'SPAN') el.replaceChildren();
+  return has ? s.data : null;
+}
+function frame(el, h, label, t, top) {
+  const w = el.clientWidth || 600, l = 14 + int(top).length * 7.5;
+  const svg = svgIn(el, w, h, label), x = d3.scaleUtc(t, [l + 6, w - 24]), y = d3.scaleLinear([0, top || 1], [h - 30, 22]).nice(5);
+  const yt = y.ticks(5).filter(Number.isInteger);
+  svg.append('g').selectAll('line').data(yt).join('line').attr('x1', l).attr('x2', w - 4).attr('y1', y).attr('y2', y).style('stroke', 'var(--x-chart-grid)');
+  svg.append('g').selectAll('text').data(yt).join('text').attr('x', l - 8).attr('y', y).attr('dy', '.35em').attr('text-anchor', 'end').text(int);
+  svg.append('g').selectAll('text').data(x.ticks(Math.max(2, Math.floor(w / 60)))).join('text').attr('x', x).attr('y', h - 8).attr('text-anchor', 'middle').text(dayFmt);
+  return {w, svg, x, y};
+}
+app.draw('history', (el) => {
+  const est = imported(el, 'history');
+  if (!est) return;
+  const a = est.map((d) => ({x: +when(d.date + 'T00:00:00') + 864e5 - 7 * 36e5, n: d.total, sub: day(d.date) + ', estimated (' + signed(d.net) + ')'}));
+  const b = app.data('readings').data.map((d) => ({x: +when(d.at), n: d.followers, sub: stamp(when(d.at)) + ', logged'}));
+  const all = [...a, ...b], {svg, x, y} = frame(el, 300, 'Line chart of total followers, from about ' + int(a[0].n) + ' to ' + int(b[b.length - 1].n), d3.extent(all, (d) => d.x), d3.max(all, (d) => d.n));
+  const line = d3.line((d) => x(d.x), (d) => y(d.n));
+  for (const [rows, color] of [[a, 'var(--blue)'], [b, 'var(--pink)']]) svg.append('path').attr('d', line(rows)).style('fill', 'none').style('stroke', color).style('stroke-width', 2.5).style('stroke-linejoin', 'round');
+  const last = b[b.length - 1];
+  svg.append('circle').attr('cx', x(last.x)).attr('cy', y(last.n)).attr('r', 5).style('fill', 'var(--pink)');
+  const ring = svg.append('circle').attr('r', 8).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
+  const tip = tooltip(el);
+  svg.on('pointermove pointerdown', (e) => {
+    const px = d3.pointer(e)[0], d = d3.least(all, (r) => Math.abs(x(r.x) - px));
+    ring.style('display', null).attr('cx', x(d.x)).attr('cy', y(d.n));
+    tip.show(x(d.x), y(d.n), int(d.n) + ' followers', d.sub);
+  }).on('pointerleave', () => { ring.style('display', 'none'); tip.hide(); });
+});
+app.draw('activity', (el) => {
+  const data = imported(el);
+  if (!data) return;
+  const name = document.getElementById('metric').value, t = data.map((d) => +when(d.date + 'T00:00:00'));
+  const {w, svg, x, y} = frame(el, 240, 'Bar chart of daily ' + name.toLowerCase(), [t[0], t[t.length - 1]], d3.max(data, (d) => d[name]));
+  const bw = Math.max(1, (x(t[1] ?? t[0] + 864e5) - x(t[0])) * 0.72);
+  svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d, i) => x(t[i]) - bw / 2).attr('width', bw).attr('y', (d) => y(d[name])).attr('height', (d) => y(0) - y(d[name])).style('fill', name === 'Unfollows' ? 'var(--pink)' : 'var(--blue)');
+  const tip = tooltip(el);
+  svg.on('pointermove pointerdown', (e) => {
+    const px = d3.pointer(e)[0], i = d3.leastIndex(t, (v) => Math.abs(x(v) - px));
+    svg.selectAll('rect').style('opacity', (d, j) => j === i ? 1 : 0.45);
+    tip.show(x(t[i]), y(data[i][name]), int(data[i][name]) + ' ' + name.toLowerCase(), day(data[i].date));
+  }).on('pointerleave', () => { svg.selectAll('rect').style('opacity', null); tip.hide(); });
+});
+document.getElementById('metric').onchange = () => app.render();
+app.draw('through', (el) => { const d = imported(el); el.textContent = d ? day(d[d.length - 1].date) : '—'; });
+const fill = (el, rows) => rows.forEach((cells) => { const tr = el.insertRow(); cells.forEach((c) => { tr.insertCell().textContent = c; }); });
+app.draw('months', (el) => {
+  const data = imported(el);
+  if (data) fill(el, d3.rollups(data, (v) => [d3.sum(v, (d) => d.net), d3.sum(v, (d) => d.Impressions)], (d) => d.date.slice(0, 7))
+    .map(([m, [net, views]]) => [d3.utcFormat('%B')(when(m + '-01T00:00:00')), signed(net), int(views), views ? one(net / views * 1000) : '—']));
+});
+app.draw('best', (el) => {
+  const data = imported(el);
+  if (data) fill(el, d3.sort(data, (d) => -d.net).slice(0, 5).map((d) => [d3.utcFormat('%a, %b %-d')(when(d.date + 'T00:00:00')), signed(d.net), int(d.Impressions)]));
 });
 
 app.draw('rows', (el) => {
@@ -468,7 +588,7 @@ async function load(body) {
     keep(d.token);
     $('pass').value = '';
     $('gate').hidden = true; $('page').hidden = false; note('');
-    app.load({log: d.log, settings: d.settings});
+    app.load({log: d.log, settings: d.settings, analytics: d.analytics || []});
   } catch (e) {
     console.error(e);
     const msg = "The numbers didn't load. Check your connection and try again.";
