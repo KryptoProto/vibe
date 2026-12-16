@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#191b40">
+<meta name="theme-color" content="#0a0c11">
 <title>Login</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23191b40'/%3E%3Cpath d='M6 23l7-7 5 4 8-11' fill='none' stroke='%235BCEFA' stroke-width='3'/%3E%3Ccircle cx='26' cy='9' r='3' fill='%23F5A9B8'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0c11'/%3E%3Cpath d='M6 23l7-7 5 4 8-11' fill='none' stroke='%235BCEFA' stroke-width='3'/%3E%3Ccircle cx='26' cy='9' r='3' fill='%23F5A9B8'/%3E%3C/svg%3E">
 <script>
 // The address that checks the login and sends back the numbers.
 const LOGIN_URL = "https://script.google.com/macros/s/AKfycbxy4HFzRzdQejgMHgzfohllakd3jZxzUDE_dKiYLwnyUae5YCiwT7vGakVola6BV0ieqQ/exec";
@@ -17,8 +17,8 @@ const LOGIN_URL = "https://script.google.com/macros/s/AKfycbxy4HFzRzdQejgMHgzfoh
 :root {
   /* Blue is gained, pink is lost or still missing, white is a standout. */
   --blue: #5BCEFA; --pink: #F5A9B8; --white: #ffffff;
-  --night: #191b40; --lift: #23265a; --rule: #353976; --crowd: #454a94; --soft: #b3b7e6;
-  --color-fg: var(--white); --x-chart-grid: #2a2d61; --x-chart-axis: #4c5199;
+  --night: #0a0c11; --lift: #171b24; --rule: #252b38; --edge: #3a4254; --soft: #9ba4b7;
+  --color-fg: var(--white); --x-chart-grid: #1b202b; --x-chart-axis: #39415a;
   --font-sans: "Mona Sans", "Segoe UI", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
@@ -38,7 +38,7 @@ button:disabled { opacity: .55; cursor: default; }
 .ranges { display: flex; gap: 4px; }
 .ranges button { min-width: 48px; padding: 7px 10px; border: 0; background: none; border-radius: 99px; color: var(--soft); font-weight: 500; font-size: 15px; }
 .ranges button:hover { color: var(--white); background: var(--lift); }
-.ranges button[aria-pressed="true"] { background: var(--blue); color: #10122e; font-weight: 650; }
+.ranges button[aria-pressed="true"] { background: var(--blue); color: #0a0c11; font-weight: 650; }
 .acts { display: flex; gap: 20px; }
 .plain { border: 0; background: none; padding: 6px 0; color: var(--soft); font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 5px; }
 .plain:hover:not(:disabled) { color: var(--white); text-decoration-color: currentColor; }
@@ -49,16 +49,10 @@ button:disabled { opacity: .55; cursor: default; }
 .count small { font-size: clamp(22px, 3vw, 40px); font-weight: 500; font-stretch: 100%; letter-spacing: -.02em; color: var(--soft); margin-left: .45em; }
 .say { max-width: 62ch; margin-top: 24px; font-size: clamp(18px, 1.7vw, 22px); line-height: 1.45; color: var(--soft); text-wrap: pretty; }
 .say strong { color: var(--white); font-weight: 600; }
-.crowd { position: relative; margin-top: 36px; min-height: 400px; touch-action: pan-y; }
-.crowd canvas { display: block; width: 100%; }
-.crowd .when { position: absolute; font-size: 14px; color: var(--soft); white-space: nowrap; padding-left: 7px; border-left: 2px solid var(--rule); line-height: 1.2; }
-.crowd .goal { border: 0; padding: 0; right: 0; color: var(--pink); font-weight: 600; }
 .key { display: flex; flex-wrap: wrap; gap: 6px 26px; list-style: none; font-size: 15px; color: var(--soft); }
 .key li { display: flex; align-items: center; gap: 9px; }
 .key i { width: 11px; height: 11px; border-radius: 50%; background: var(--c, var(--blue)); }
-.key .ring { background: none; border: 2px solid var(--pink); }
 .key .today { background: rgba(91, 206, 250, .16); border: 2px solid var(--blue); }
-.crowd + .key { margin-top: 18px; }
 
 .duo { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 32px 96px; margin-top: 64px; }
 .duo dt { color: var(--soft); }
@@ -68,6 +62,7 @@ button:disabled { opacity: .55; cursor: default; }
 .duo b.is-down { color: var(--pink); }
 
 .part { margin-top: 88px; min-width: 0; }
+.hero + .part { margin-top: 52px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 0 72px; }
 .even { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 28px; }
@@ -82,14 +77,14 @@ h2 { font-size: 26px; font-weight: 700; font-stretch: 108%; letter-spacing: -.02
 .fx-chart text { font: 400 13px var(--font-sans); fill: var(--soft); }
 .fx-chart text.hi { fill: var(--white); font-weight: 600; }
 .fx-chart text.cmp-mark { fill: var(--night); font-size: 11px; font-weight: 800; }
-.fx-tip { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; padding: 8px 12px; background: var(--white); color: #10122e; border-radius: 8px; font-size: 15px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
-.fx-tip span { display: block; font-size: 14px; font-weight: 450; color: #474b7c; }
+.fx-tip { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; padding: 8px 12px; background: var(--white); color: #0a0c11; border-radius: 8px; font-size: 15px; font-weight: 700; line-height: 1.35; white-space: nowrap; }
+.fx-tip span { display: block; font-size: 14px; font-weight: 450; color: #4b5364; }
 .cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 32px; margin-top: 14px; min-height: 64px; padding: 12px 0; border-top: 1px solid var(--rule); font-size: 14px; line-height: 1.35; color: var(--soft); }
 .cmp b { display: block; font-size: 20px; font-weight: 650; letter-spacing: -.015em; color: var(--white); font-variant-numeric: tabular-nums; }
 .cmp b.up, .up { color: var(--blue); } .cmp b.down, .down { color: var(--pink); }
-.cmp button { margin-left: auto; padding: 7px 16px; border: 1.5px solid var(--crowd); background: none; border-radius: 99px; font-weight: 500; color: var(--white); }
+.cmp button { margin-left: auto; padding: 7px 16px; border: 1.5px solid var(--edge); background: none; border-radius: 99px; font-weight: 500; color: var(--white); }
 .cmp button:hover { background: var(--lift); }
-select { padding: 9px 14px; background: var(--lift); border: 1.5px solid var(--crowd); border-radius: 99px; font-size: 15px; font-weight: 550; }
+select { padding: 9px 14px; background: var(--lift); border: 1.5px solid var(--edge); border-radius: 99px; font-size: 15px; font-weight: 550; }
 select option { background: var(--lift); }
 
 .scroll { overflow-x: auto; margin-top: 14px; }
@@ -104,13 +99,13 @@ td:first-child { font-weight: 600; }
 .foot { margin-top: 96px; padding-bottom: 56px; font-size: 15px; color: var(--soft); }
 .foot p { max-width: 76ch; }
 
-.gate { min-height: 100vh; display: grid; align-items: center; padding: 32px; background: radial-gradient(circle, var(--rule) 3.4px, transparent 4.2px) 0 0 / 15px 15px; }
-.gate-card { width: min(420px, 100%); margin: 0 auto; padding: 40px 36px 30px; background: var(--night); border-radius: 20px; }
+.gate { min-height: 100vh; display: grid; align-items: center; padding: 32px; }
+.gate-card { width: min(380px, 100%); margin: 0 auto; }
 .gate h1 { margin: 0 0 26px -.03em; font-size: 60px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02em; line-height: 1; }
 .gate form { display: grid; gap: 18px; }
 .gate label { display: grid; gap: 7px; font-size: 15px; font-weight: 500; }
-.gate input { width: 100%; padding: 12px 14px; font-size: 17px; background: var(--lift); border: 1.5px solid var(--crowd); border-radius: 10px; }
-.gate form button { margin-top: 6px; padding: 14px; border: 0; border-radius: 99px; background: var(--blue); color: #10122e; font-size: 17px; font-weight: 700; }
+.gate input { width: 100%; padding: 12px 14px; font-size: 17px; background: var(--lift); border: 1.5px solid var(--edge); border-radius: 10px; }
+.gate form button { margin-top: 6px; padding: 14px; border: 0; border-radius: 99px; background: var(--blue); color: #0a0c11; font-size: 17px; font-weight: 700; }
 .gate form button:hover:not(:disabled) { background: var(--white); }
 .gate p { margin-top: 14px; min-height: 24px; font-size: 15px; color: var(--pink); }
 
@@ -118,9 +113,8 @@ td:first-child { font-weight: 600; }
 @media (max-width: 620px) {
   body { font-size: 15px; } .wrap { padding: 0 18px; } .top .wrap { gap: 6px 16px; padding-top: 10px; padding-bottom: 10px; }
   .ranges { order: 3; width: 100%; } .ranges button { flex: 1; min-width: 0; } .acts { gap: 16px; }
-  .hero { padding-top: 22px; } .count small { display: block; margin: 10px 0 0 .1em; } .say { margin-top: 16px; } .crowd { margin-top: 24px; }
-  .duo { grid-template-columns: 1fr; gap: 24px; margin-top: 52px; } .part { margin-top: 60px; } h2 { font-size: 23px; } th, td { padding-left: 12px; }
-  .gate { padding: 18px; } .gate-card { padding: 32px 24px 22px; }
+  .hero { padding-top: 22px; } .count small { display: block; margin: 10px 0 0 .1em; } .say { margin-top: 16px; }   .duo { grid-template-columns: 1fr; gap: 24px; margin-top: 52px; } .part { margin-top: 60px; } h2 { font-size: 23px; } th, td { padding-left: 12px; }
+  .gate { padding: 18px; }
 }
 </style>
 </head>
@@ -151,23 +145,18 @@ td:first-child { font-weight: 600; }
   <div class="hero">
     <p class="count"><span data-draw="followers">—</span><small>followers</small></p>
     <p class="say" data-draw="say">—</p>
-    <div class="crowd" data-draw="crowd"></div>
-    <ul class="key">
-      <li><i></i>Joined in this range</li><li><i style="--c:var(--white)"></i><span data-draw="crowdBest">Biggest day</span></li>
-      <li><i style="--c:var(--crowd)"></i>Already here</li><li><i class="ring"></i><span data-draw="crowdGoal">Still to go</span></li>
-    </ul>
   </div>
-
-  <dl class="duo">
-    <div><dt>Impressions</dt><dd><span class="num" data-draw="views">—</span><p><b data-draw="views-change">—</b> <span data-draw="views-note"></span></p></dd></div>
-    <div><dt>Followers per 1,000 impressions</dt><dd><span class="num" data-draw="rate">—</span><p><b data-draw="rate-change">—</b> <span data-draw="rate-note"></span></p></dd></div>
-  </dl>
 
   <section class="part" id="history">
     <div class="head"><div><h2>Growth over time</h2><p class="fx-sub">From <span data-draw="startText">—</span> on <span data-draw="startDay">—</span>. Click any two points to compare them.</p></div>
     <ul class="key"><li><i></i>Estimated from X analytics</li><li><i style="--c:var(--white)"></i>Logged by your tracker</li></ul></div>
     <div class="fx-chart fx-tall" data-draw="history"></div>
   </section>
+
+  <dl class="duo">
+    <div><dt>Impressions</dt><dd><span class="num" data-draw="views">—</span><p><b data-draw="views-change">—</b> <span data-draw="views-note"></span></p></dd></div>
+    <div><dt>Followers per 1,000 impressions</dt><dd><span class="num" data-draw="rate">—</span><p><b data-draw="rate-change">—</b> <span data-draw="rate-note"></span></p></dd></div>
+  </dl>
 
   <div class="pair">
     <section class="part" id="activity">
@@ -218,7 +207,7 @@ td:first-child { font-weight: 600; }
       </dl>
     </section>
   </div>
-  <footer class="foot"><p>Estimated totals count back from the first logged reading using daily follows and unfollows, so they may be off by a few. Imported days follow X's clock, 5 PM to 5 PM Mountain in winter. Line charts may not start at zero. In the crowd, each dot is one net follower, placed by the day the total first reached it.</p></footer>
+  <footer class="foot"><p>Estimated totals count back from the first logged reading using daily follows and unfollows, so they may be off by a few. Imported days follow X's clock, 5 PM to 5 PM Mountain in winter. Line charts may not start at zero.</p></footer>
 </div>
 </main>
 <script>// https://d3js.org v7.9.2 Copyright 2010-2026 Mike Bostock
@@ -617,7 +606,7 @@ function frame(el, h, label, t, top, bottom = 0) {
   svg.append('g').selectAll('text').data(x.ticks(Math.max(2, Math.floor(w / 60))).filter(midnight).filter((v, i, all) => i % Math.ceil(all.length * 52 / (w - l)) === 0)).join('text').attr('x', x).attr('y', h - 8).attr('text-anchor', 'middle').text(dayFmt);
   return {w, svg, x, y};
 }
-const plainDate = (date) => d3.utcFormat('%B %-d')(when(date + 'T00:00:00'));
+// One sentence on how the chosen range went and how far off the next milestone is.
 app.draw('say', (el) => {
   const days = app.data('days'), goal = app.data('milestone');
   el.replaceChildren();
@@ -638,103 +627,6 @@ app.draw('say', (el) => {
     el.append(m.pace > 0 ? ', around ' + m.eta.split(', at your')[0] + " at this week's pace." : m.pace == null ? '.' : ", but not at this week's pace.");
   }
 });
-
-// The crowd: one dot per follower, oldest on the left, filling upward. Hollow dots are the ones left to the next milestone.
-function arrivals() {
-  const past = app.data('history'), real = app.data('readings'), goal = app.data('milestone');
-  if (real.status !== 'ok' || !real.data.length || goal.status !== 'ok' || !goal.data.length) return null;
-  const first = past.data[0], now = real.data[real.data.length - 1].followers;
-  let top = Math.min(now, first ? first.total - first.net : real.data[0].followers);
-  const base = top, groups = [];
-  const reach = (date, total) => {
-    const to = Math.min(total, now);
-    if (to <= top) return;
-    const g = groups[groups.length - 1];
-    if (g && g.date === date) g.to = to; else groups.push({date, from: top, to});
-    top = to;
-  };
-  past.data.forEach((d) => reach(d.date, d.total));
-  real.data.forEach((d) => reach(d.date, d.followers));
-  const end = +when(real.data[real.data.length - 1].date + 'T00:00:00');
-  const lit = groups.filter((g) => +when(g.date + 'T00:00:00') > end - range * 864e5);
-  return {base, groups, lit, best: d3.greatest(lit, (g) => g.to - g.from), now, next: goal.data[0].next, since: first ? first.date : real.data[0].date};
-}
-let crowdShown = '', crowdFrame = 0;
-app.draw('crowd', (el) => {
-  const c = arrivals();
-  cancelAnimationFrame(crowdFrame);
-  el.replaceChildren();
-  if (!c) return;
-  const w = el.clientWidth || 600, target = w < 620 ? 380 : 400;
-  const rows = Math.max(8, Math.round(target / Math.sqrt(w * target / c.next))), cols = Math.ceil(c.next / rows), step = w / cols, h = rows * step, r = step * 0.37;
-  const px = Math.min(3, devicePixelRatio || 1), canvas = document.createElement('canvas');
-  canvas.width = Math.round(w * px); canvas.height = Math.round(h * px); canvas.style.height = h + 'px';
-  canvas.setAttribute('role', 'img');
-  canvas.setAttribute('aria-label', int(c.now) + ' dots, one for each follower in the order they arrived, and ' + int(c.next - c.now) + ' hollow dots left to reach ' + int(c.next) + '.');
-  el.append(canvas);
-  const g = canvas.getContext('2d'), css = getComputedStyle(document.documentElement), ink = (n) => css.getPropertyValue(n).trim();
-  g.scale(px, px);
-  const dots = (from, to, color, hollow) => {
-    if (to <= from) return;
-    const size = hollow ? r * 0.8 : r;
-    g.beginPath();
-    for (let n = from; n < to; n++) {
-      const x = (Math.floor(n / rows) + 0.5) * step, y = h - (n % rows + 0.5) * step;
-      g.moveTo(x + size, y); g.arc(x, y, size, 0, 7);
-    }
-    if (hollow) { g.strokeStyle = color; g.lineWidth = Math.max(0.8, step * 0.12); g.stroke(); } else { g.fillStyle = color; g.fill(); }
-  };
-  const start = c.lit.length ? c.lit[0].from : c.now;
-  const paint = (upto) => {
-    g.clearRect(0, 0, w, h);
-    dots(0, start, ink('--crowd')); dots(upto, c.now, ink('--crowd')); dots(start, upto, ink('--blue'));
-    if (c.best) { dots(c.best.from, Math.min(upto, c.best.to), ink('--white')); }
-    dots(c.now, c.next, ink('--pink'), true);
-  };
-  // Lights the range from left to right, only on the first view and when the range changes.
-  const key = String(range);
-  if (crowdShown !== key && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const began = performance.now();
-    const tick = (t) => {
-      const p = Math.min(1, Math.max(0, (t - began) / 900)), eased = 1 - (1 - p) ** 3;
-      paint(Math.round(start + (c.now - start) * eased));
-      if (p < 1) crowdFrame = requestAnimationFrame(tick);
-    };
-    paint(start); crowdFrame = requestAnimationFrame(tick);
-  } else paint(c.now);
-  crowdShown = key;
-
-  // Month names sit under the first follower who arrived that month, so a wide month is a good one.
-  const at = (n) => Math.floor(n / rows) * step, label = (text, x, cls = 'when') => {
-    const s = document.createElement('span');
-    s.className = cls; s.textContent = text; s.style.top = h + 10 + 'px';
-    if (x != null) s.style.left = x + 'px';
-    el.append(s); return s;
-  };
-  const goal = label(int(c.next), null, 'when goal');
-  let free = 0;
-  const starts = [{text: 'Before ' + dayFmt(when(c.since + 'T00:00:00')), n: 0}, ...d3.groups(c.groups, (d) => d.date.slice(0, 7)).map(([m, v]) => ({text: d3.utcFormat(w < 620 ? '%b' : '%B')(when(m + '-01T00:00:00')), n: v[0].from}))];
-  for (const s of starts) {
-    const x = at(s.n);
-    if (x < free) continue;
-    const tag = label(s.text, x);
-    if (x + tag.offsetWidth > w - goal.offsetWidth - 10) tag.remove(); else free = x + tag.offsetWidth + 8;
-  }
-  el.style.minHeight = h + 30 + 'px';
-
-  const tip = tooltip(el);
-  canvas.onpointermove = canvas.onpointerdown = (e) => {
-    const b = canvas.getBoundingClientRect(), col = Math.floor((e.clientX - b.left) / step), row = Math.floor((b.bottom - e.clientY) / step);
-    const n = col * rows + Math.max(0, Math.min(rows - 1, row));
-    if (n >= c.next || n < 0) return tip.hide();
-    const who = c.groups.find((q) => n >= q.from && n < q.to);
-    tip.show((col + 0.5) * step, h - (row + 1) * step, n >= c.now ? int(c.next - c.now) + ' to go' : 'Follower ' + int(n + 1),
-      n >= c.now ? 'until ' + int(c.next) : who ? 'Arrived around ' + plainDate(who.date) + ', with ' + int(who.to - who.from - 1) + ' others' : 'Here before ' + plainDate(c.since));
-  };
-  canvas.onpointerleave = tip.hide;
-});
-app.draw('crowdBest', (el) => { const c = arrivals(); el.textContent = c && c.best ? int(c.best.to - c.best.from) + ' on ' + plainDate(c.best.date) + ', the biggest day' : 'Biggest day'; });
-app.draw('crowdGoal', (el) => { const c = arrivals(); el.textContent = c ? int(c.next - c.now) + ' to go' : 'Still to go'; });
 
 app.draw('history', (el) => {
   const est = imported(el, 'history');
