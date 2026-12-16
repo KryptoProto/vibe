@@ -78,6 +78,13 @@ button:disabled { opacity: .6; cursor: default; }
 .fx .ranges button { border-color: transparent; background: none; color: #a3aac2; padding: 8px 13px; font-variant-numeric: tabular-nums; }
 .fx .ranges button:hover { color: #f1f3fb; }
 .fx .ranges button[aria-pressed="true"] { background: #5BCEFA; color: #0c0e18; }
+.fx-chart svg.cmp-on { cursor: pointer; }
+.fx-chart text.cmp-mark { fill: #0c0e18; font-size: 11px; font-weight: 700; }
+.cmp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; margin-top: 10px; padding: 10px 14px; min-height: 58px; border: 1px solid #282d44; border-radius: 10px; font-size: 13px; line-height: 1.4; color: #a3aac2; }
+.cmp b { display: block; font-size: 17px; font-weight: 500; color: #f1f3fb; font-variant-numeric: tabular-nums; }
+.cmp b.up { color: var(--blue); }
+.cmp b.down { color: var(--pink); }
+.fx .cmp button { margin-left: auto; padding: 6px 12px; font-size: 13px; }
 .pick { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .pick select { font: 14px var(--font-sans); color: #f1f3fb; background: #0c0e18; border: 1px solid #3a4160; border-radius: 8px; padding: 8px 10px; }
 .pick select:focus-visible { outline: 2px solid #5BCEFA; outline-offset: 2px; }
@@ -368,6 +375,53 @@ rangeButtons.forEach((b) => { b.onclick = () => {
 }; });
 markRange();
 const recent = (rows, time) => { const end = d3.max(rows, time); return rows.filter((r) => time(r) > end - range * 864e5); };
+// Click two points on a chart to compare them. Keeps the picked times for each chart, so they survive a redraw.
+const picks = {};
+function gap(ms) {
+  const [n, unit] = ms < 72e5 ? [ms / 6e4, 'minute'] : ms < 1728e5 ? [ms / 36e5, 'hour'] : [ms / 864e5, 'day'];
+  return int(Math.round(n)) + ' ' + unit + (Math.round(n) === 1 ? '' : 's');
+}
+// points: every {x: time, n: value, label}, oldest first. total: true where a pace per day makes sense.
+function compare(el, svg, key, points, x, y, bottom, total) {
+  const [from, to] = x.domain().map(Number), inView = points.filter((p) => p.x >= from && p.x <= to);
+  const chosen = (picks[key] ?? []).map((t) => points.find((p) => p.x === t)).filter(Boolean).sort((a, b) => a.x - b.x);
+  svg.classed('cmp-on', true).on('click', (e) => {
+    const px = d3.pointer(e)[0], p = d3.least(inView, (q) => Math.abs(x(q.x) - px)), now = chosen.map((q) => q.x);
+    picks[key] = now.includes(p.x) ? now.filter((t) => t !== p.x) : now.length === 2 ? [p.x] : [...now, p.x];
+    app.render();
+  });
+  const marks = svg.append('g').style('pointer-events', 'none').selectAll('g').data(chosen.map((p, i) => ({...p, name: 'AB'[i]})).filter((p) => inView.some((q) => q.x === p.x))).join('g');
+  marks.append('line').attr('x1', (p) => x(p.x)).attr('x2', (p) => x(p.x)).attr('y1', 12).attr('y2', bottom).style('stroke', '#f1f3fb').style('stroke-dasharray', '3 4').style('opacity', 0.7);
+  marks.append('circle').attr('cx', (p) => x(p.x)).attr('cy', (p) => y(p.n)).attr('r', 4.5).style('fill', '#f1f3fb');
+  marks.append('circle').attr('cx', (p) => x(p.x)).attr('cy', 10).attr('r', 9).style('fill', '#f1f3fb');
+  marks.append('text').attr('class', 'cmp-mark').attr('x', (p) => x(p.x)).attr('y', 14).attr('text-anchor', 'middle').text((p) => p.name);
+
+  const box = document.createElement('div');
+  box.className = 'cmp'; box.setAttribute('aria-live', 'polite');
+  const cell = (label, text, tone = '') => {
+    const d = document.createElement('div'), b = document.createElement('b');
+    b.textContent = text; b.className = tone; d.append(b, label); box.append(d);
+  };
+  const [a, b] = chosen;
+  if (!a) box.append('Click two points on the chart to compare them.');
+  else {
+    cell('A: ' + a.label, int(a.n));
+    if (!b) box.append('Now click a second point.');
+    else {
+      const diff = b.n - a.n, tone = diff > 0 ? 'up' : diff < 0 ? 'down' : '', days = (b.x - a.x) / 864e5;
+      cell('B: ' + b.label, int(b.n));
+      cell('Difference', signed(diff), tone);
+      cell('Percent change', a.n ? (diff > 0 ? '+' : diff < 0 ? '−' : '') + one(Math.abs(diff / a.n) * 100) + '%' : 'n/a (A is 0)', a.n ? tone : '');
+      cell('Time between', gap(b.x - a.x));
+      if (total && days >= 1) cell('Average per day', (diff > 0 ? '+' : diff < 0 ? '−' : '') + one(Math.abs(diff / days)));
+    }
+    const clear = document.createElement('button');
+    clear.type = 'button'; clear.textContent = 'Clear';
+    clear.onclick = () => { delete picks[key]; app.render(); };
+    box.append(clear);
+  }
+  el.append(box);
+}
 const midnight = (t) => +t % 864e5 === 0;
 const int = d3.format(',d'), signed = (v) => v > 0 ? '+' + int(v) : v < 0 ? '−' + int(-v) : '0';
 const one = d3.format(',.1f');
@@ -451,6 +505,7 @@ app.draw('line', (el) => {
   svg.append('text').attr('class', 'hi').attr('x', x(when(last.at))).attr('y', y(last.followers) - 13).attr('text-anchor', 'middle').text(int(last.followers));
   const ring = svg.append('circle').attr('r', 9).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
   const tip = tooltip(el);
+  compare(el, svg, 'line', every.map((d) => ({x: +when(d.at), n: d.followers, label: stamp(when(d.at))})), x, y, h - m.b, true);
   svg.on('pointermove pointerdown', (e) => {
     const px = d3.pointer(e)[0], d = d3.least(data, (r) => Math.abs(x(when(r.at)) - px));
     const cx = x(when(d.at)), cy = y(d.followers);
@@ -525,8 +580,8 @@ function frame(el, h, label, t, top, bottom = 0) {
 app.draw('history', (el) => {
   const est = imported(el, 'history');
   if (!est) return;
-  const past = est.map((d) => ({x: +when(d.date + 'T00:00:00') + 864e5 - 7 * 36e5, n: d.total, sub: day(d.date) + ', estimated (' + signed(d.net) + ')'}));
-  const real = app.data('readings').data.map((d) => ({x: +when(d.at), n: d.followers, sub: stamp(when(d.at)) + ', logged'}));
+  const past = est.map((d) => ({x: +when(d.date + 'T00:00:00') + 864e5 - 7 * 36e5, n: d.total, label: day(d.date) + ' (estimated)', sub: day(d.date) + ', estimated (' + signed(d.net) + ')'}));
+  const real = app.data('readings').data.map((d) => ({x: +when(d.at), n: d.followers, label: stamp(when(d.at)), sub: stamp(when(d.at)) + ', logged'}));
   const all = recent([...past, ...real], (d) => d.x), a = all.filter((d) => past.includes(d)), b = all.filter((d) => real.includes(d));
   const low = d3.min(all, (d) => d.n), high = d3.max(all, (d) => d.n);
   const {svg, x, y} = frame(el, 300, 'Line chart of total followers, from about ' + int(all[0].n) + ' to ' + int(b[b.length - 1].n), d3.extent(all, (d) => d.x), high, low > high * 0.6 ? Math.max(0, low - (high - low) * 0.15) : 0);
@@ -536,6 +591,7 @@ app.draw('history', (el) => {
   svg.append('circle').attr('cx', x(last.x)).attr('cy', y(last.n)).attr('r', 5).style('fill', 'var(--pink)');
   const ring = svg.append('circle').attr('r', 8).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
   const tip = tooltip(el);
+  compare(el, svg, 'history', [...past, ...real], x, y, 270, true);
   svg.on('pointermove pointerdown', (e) => {
     const px = d3.pointer(e)[0], d = d3.least(all, (r) => Math.abs(x(r.x) - px));
     ring.style('display', null).attr('cx', x(d.x)).attr('cy', y(d.n));
@@ -551,6 +607,7 @@ app.draw('activity', (el) => {
   const bw = Math.max(1, (x(t[1] ?? t[0] + 864e5) - x(t[0])) * 0.72);
   svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d, i) => x(t[i]) - bw / 2).attr('width', bw).attr('y', (d) => y(d[name])).attr('height', (d) => y(0) - y(d[name])).style('fill', name === 'Unfollows' ? 'var(--pink)' : 'var(--blue)');
   const tip = tooltip(el);
+  compare(el, svg, 'activity', every.map((d) => ({x: +when(d.date + 'T00:00:00'), n: d[name], label: day(d.date)})), x, y, 210, false);
   svg.on('pointermove pointerdown', (e) => {
     const px = d3.pointer(e)[0], i = d3.leastIndex(t, (v) => Math.abs(x(v) - px));
     svg.selectAll('rect').style('opacity', (d, j) => j === i ? 1 : 0.45);
@@ -627,7 +684,7 @@ async function load(body) {
 
 $('login').onsubmit = (e) => { e.preventDefault(); load({user: $('user').value, pass: $('pass').value}); };
 $('refresh').onclick = () => load({token});
-$('signout').onclick = () => { keep(null); app.load({log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []}); gate(); };
+$('signout').onclick = () => { keep(null); for (const k in picks) delete picks[k]; app.load({log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []}); gate(); };
 addEventListener('resize', () => { if (innerWidth !== lastWidth && !$('page').hidden) { lastWidth = innerWidth; app.render(); } });
 setInterval(() => { if (!$('page').hidden && !document.hidden && token) load({token}); }, 6e5);
 try { token = localStorage.getItem(KEY); } catch {}
