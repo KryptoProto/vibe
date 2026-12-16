@@ -15,7 +15,7 @@ const LOGIN_URL = "https://script.google.com/macros/s/AKfycbxy4HFzRzdQejgMHgzfoh
 <style>
 @font-face { font-family: "Mona Sans"; src: url("mona-sans.woff2") format("woff2"); font-weight: 200 900; font-stretch: 75% 125%; font-display: swap; }
 :root {
-  /* Blue is gained, pink is lost or still missing, white is a standout. */
+  /* Blue is the main data color. Pink marks the tracker's own readings, peaks, the goal, the chosen range and losses. */
   --blue: #5BCEFA; --pink: #F5A9B8; --white: #ffffff;
   --night: #0a0c11; --lift: #171b24; --rule: #252b38; --edge: #3a4254; --soft: #9ba4b7;
   --color-fg: var(--white); --x-chart-grid: #1b202b; --x-chart-axis: #39415a;
@@ -38,7 +38,7 @@ button:disabled { opacity: .55; cursor: default; }
 .ranges { display: flex; gap: 4px; }
 .ranges button { min-width: 48px; padding: 7px 10px; border: 0; background: none; border-radius: 99px; color: var(--soft); font-weight: 500; font-size: 15px; }
 .ranges button:hover { color: var(--white); background: var(--lift); }
-.ranges button[aria-pressed="true"] { background: var(--blue); color: #0a0c11; font-weight: 650; }
+.ranges button[aria-pressed="true"] { background: var(--pink); color: #0a0c11; font-weight: 650; }
 .acts { display: flex; gap: 20px; }
 .plain { border: 0; background: none; padding: 6px 0; color: var(--soft); font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 5px; }
 .plain:hover:not(:disabled) { color: var(--white); text-decoration-color: currentColor; }
@@ -49,6 +49,7 @@ button:disabled { opacity: .55; cursor: default; }
 .count small { font-size: clamp(22px, 3vw, 40px); font-weight: 500; font-stretch: 100%; letter-spacing: -.02em; color: var(--soft); margin-left: .45em; }
 .say { max-width: 62ch; margin-top: 24px; font-size: clamp(18px, 1.7vw, 22px); line-height: 1.45; color: var(--soft); text-wrap: pretty; }
 .say strong { color: var(--white); font-weight: 600; }
+.say .goal { color: var(--pink); }
 .key { display: flex; flex-wrap: wrap; gap: 6px 26px; list-style: none; font-size: 15px; color: var(--soft); }
 .key li { display: flex; align-items: center; gap: 9px; }
 .key i { width: 11px; height: 11px; border-radius: 50%; background: var(--c, var(--blue)); }
@@ -149,7 +150,7 @@ td:first-child { font-weight: 600; }
 
   <section class="part" id="history">
     <div class="head"><div><h2>Growth over time</h2><p class="fx-sub">From <span data-draw="startText">—</span> on <span data-draw="startDay">—</span>. Click any two points to compare them.</p></div>
-    <ul class="key"><li><i></i>Estimated from X analytics</li><li><i style="--c:var(--white)"></i>Logged by your tracker</li></ul></div>
+    <ul class="key"><li><i></i>Estimated from X analytics</li><li><i style="--c:var(--pink)"></i>Logged by your tracker</li></ul></div>
     <div class="fx-chart fx-tall" data-draw="history"></div>
   </section>
 
@@ -508,9 +509,9 @@ app.draw('line', (el) => {
   const short = t[1] - t[0] < 1728e5;
   const tf = d3.utcFormat(t[1] - t[0] < 864e5 ? '%-I:%M %p' : short ? '%b %-d, %-I %p' : '%b %-d');
   svg.append('g').selectAll('text').data(x.ticks(Math.max(2, Math.floor(w / (short ? 130 : 90)))).filter((v) => short || midnight(v))).join('text').attr('x', x).attr('y', h - 8).attr('text-anchor', 'middle').text(tf);
-  svg.append('path').attr('d', d3.line((d) => x(when(d.at)), (d) => y(d.followers))(data)).style('fill', 'none').style('stroke', 'var(--blue)').style('stroke-width', 2.5).style('stroke-linejoin', 'round');
-  if (data.length <= 80) svg.append('g').selectAll('circle').data(data.slice(0, -1)).join('circle').attr('cx', (d) => x(when(d.at))).attr('cy', (d) => y(d.followers)).attr('r', 4).style('fill', 'var(--blue)');
-  svg.append('circle').attr('cx', x(when(last.at))).attr('cy', y(last.followers)).attr('r', 6).style('fill', 'var(--white)');
+  svg.append('path').attr('d', d3.line((d) => x(when(d.at)), (d) => y(d.followers))(data)).style('fill', 'none').style('stroke', 'var(--pink)').style('stroke-width', 2.5).style('stroke-linejoin', 'round');
+  if (data.length <= 80) svg.append('g').selectAll('circle').data(data.slice(0, -1)).join('circle').attr('cx', (d) => x(when(d.at))).attr('cy', (d) => y(d.followers)).attr('r', 4).style('fill', 'var(--pink)');
+  svg.append('circle').attr('cx', x(when(last.at))).attr('cy', y(last.followers)).attr('r', 6).style('fill', 'var(--pink)');
   svg.append('text').attr('class', 'hi').attr('x', x(when(last.at))).attr('y', y(last.followers) - 13).attr('text-anchor', 'middle').text(int(last.followers));
   const ring = svg.append('circle').attr('r', 9).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
   const tip = tooltip(el);
@@ -562,7 +563,7 @@ app.draw('weekdays', (el) => {
   const mid = y.bandwidth() / 2;
   g.append('text').attr('y', mid).attr('dy', '.35em').text((d) => d.weekday);
   g.append('rect').attr('x', l).attr('width', Math.max(0, w - r - l)).attr('height', y.bandwidth()).attr('rx', 3).style('fill', 'var(--lift)');
-  g.filter((d) => d.days).append('rect').attr('x', (d) => Math.min(x(0), x(d.average))).attr('width', (d) => Math.max(1, Math.abs(x(d.average) - x(0)))).attr('height', y.bandwidth()).attr('rx', 3).style('fill', (d) => d.average < 0 ? 'var(--pink)' : 'var(--blue)');
+  g.filter((d) => d.days).append('rect').attr('x', (d) => Math.min(x(0), x(d.average))).attr('width', (d) => Math.max(1, Math.abs(x(d.average) - x(0)))).attr('height', y.bandwidth()).attr('rx', 3).style('fill', (d) => d.average < 0 || d.average === d3.max(vals) ? 'var(--pink)' : 'var(--blue)');
   g.append('text').attr('class', (d) => d.days ? 'hi' : null).attr('x', w - r + 10).attr('y', mid).attr('dy', '.35em').text((d) => d.days ? (d.average > 0 ? '+' : d.average < 0 ? '−' : '') + one(Math.abs(d.average)) : '—');
   const tip = tooltip(el);
   g.style('pointer-events', 'all').on('pointermove pointerdown', (e, d) => tip.show(w / 2, y(d.weekday), d.days ? 'Typical ' + d.weekday + ': ' + (d.average < 0 ? '−' : '+') + one(Math.abs(d.average)) : 'No full ' + d.weekday + ' yet', d.days + (d.days === 1 ? ' full day' : ' full days') + ' counted')).on('pointerleave', tip.hide);
@@ -623,7 +624,8 @@ app.draw('say', (el) => {
     el.append('. ');
   }
   if (m) {
-    el.append(strong(int(m.toGo) + ' to go'), ' until ' + int(m.next));
+    const left = strong(int(m.toGo) + ' to go'); left.className = 'goal';
+    el.append(left, ' until ' + int(m.next));
     el.append(m.pace > 0 ? ', around ' + m.eta.split(', at your')[0] + " at this week's pace." : m.pace == null ? '.' : ", but not at this week's pace.");
   }
 });
@@ -638,9 +640,9 @@ app.draw('history', (el) => {
   const {svg, x, y} = frame(el, 300, 'Line chart of total followers, from about ' + int(all[0].n) + ' to ' + int(b[b.length - 1].n), d3.extent(all, (d) => d.x), high, low > high * 0.6 ? Math.max(0, low - (high - low) * 0.15) : 0);
   const line = d3.line((d) => x(d.x), (d) => y(d.n));
   svg.append('path').attr('d', d3.area((d) => x(d.x), 270, (d) => y(d.n))(all)).style('fill', 'var(--blue)').style('opacity', 0.1);
-  for (const [rows, color] of [[a, 'var(--blue)'], [b, 'var(--white)']]) svg.append('path').attr('d', line(rows)).style('fill', 'none').style('stroke', color).style('stroke-width', 2.5).style('stroke-linejoin', 'round');
+  for (const [rows, color] of [[a, 'var(--blue)'], [b, 'var(--pink)']]) svg.append('path').attr('d', line(rows)).style('fill', 'none').style('stroke', color).style('stroke-width', 2.5).style('stroke-linejoin', 'round');
   const last = b[b.length - 1];
-  svg.append('circle').attr('cx', x(last.x)).attr('cy', y(last.n)).attr('r', 5).style('fill', 'var(--white)');
+  svg.append('circle').attr('cx', x(last.x)).attr('cy', y(last.n)).attr('r', 5).style('fill', 'var(--pink)');
   const ring = svg.append('circle').attr('r', 8).style('fill', 'none').style('stroke', 'var(--color-fg)').style('stroke-width', 1.5).style('display', 'none');
   const tip = tooltip(el);
   compare(el, svg, 'history', [...past, ...real], x, y, 270, true);
@@ -657,7 +659,7 @@ app.draw('activity', (el) => {
   const name = document.getElementById('metric').value, t = data.map((d) => +when(d.date + 'T00:00:00'));
   const {w, svg, x, y} = frame(el, 240, 'Bar chart of daily ' + name.toLowerCase(), [t[0] - 432e5, t[t.length - 1] + 432e5], d3.max(data, (d) => d[name]));
   const bw = Math.max(1, (x(t[1] ?? t[0] + 864e5) - x(t[0])) * 0.72);
-  svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d, i) => x(t[i]) - bw / 2).attr('width', bw).attr('y', (d) => y(d[name])).attr('height', (d) => y(0) - y(d[name])).style('fill', name === 'Unfollows' ? 'var(--pink)' : 'var(--blue)');
+  svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d, i) => x(t[i]) - bw / 2).attr('width', bw).attr('y', (d) => y(d[name])).attr('height', (d) => y(0) - y(d[name])).style('fill', (d) => name === 'Unfollows' || d[name] === d3.max(data, (q) => q[name]) ? 'var(--pink)' : 'var(--blue)');
   const tip = tooltip(el);
   compare(el, svg, 'activity', every.map((d) => ({x: +when(d.date + 'T00:00:00'), n: d[name], label: day(d.date)})), x, y, 210, false);
   svg.on('pointermove pointerdown', (e) => {
