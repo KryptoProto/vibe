@@ -74,6 +74,10 @@ button:disabled { opacity: .6; cursor: default; }
 .gate h1 { font: 400 32px/1.2 var(--font-serif); margin: 0; }
 .gate p { margin: 0; max-width: 42ch; font-size: 15px; line-height: 1.5; color: #a3aac2; }
 .gate button { background: #5BCEFA; border-color: #5BCEFA; color: #0c0e18; font-size: 16px; padding: 12px 22px; }
+.ranges { position: sticky; top: 8px; z-index: 5; justify-self: start; display: flex; gap: 4px; padding: 4px; background: #0c0e18; border: 1px solid #282d44; border-radius: 12px; }
+.fx .ranges button { border-color: transparent; background: none; color: #a3aac2; padding: 8px 13px; font-variant-numeric: tabular-nums; }
+.fx .ranges button:hover { color: #f1f3fb; }
+.fx .ranges button[aria-pressed="true"] { background: #5BCEFA; color: #0c0e18; }
 .pick { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; }
 .pick select { font: 14px var(--font-sans); color: #f1f3fb; background: #0c0e18; border: 1px solid #3a4160; border-radius: 8px; padding: 8px 10px; }
 .pick select:focus-visible { outline: 2px solid #5BCEFA; outline-offset: 2px; }
@@ -117,9 +121,17 @@ button:disabled { opacity: .6; cursor: default; }
     </section>
   </div>
 
+  <div class="ranges" id="ranges" role="group" aria-label="Chart range">
+    <button type="button" data-days="7" aria-label="7 days">7D</button>
+    <button type="button" data-days="30" aria-label="30 days">30D</button>
+    <button type="button" data-days="90" aria-label="90 days">90D</button>
+    <button type="button" data-days="180" aria-label="180 days">180D</button>
+    <button type="button" data-days="365" aria-label="1 year">1Y</button>
+  </div>
+
   <section class="fx-card" id="history">
     <h2 class="fx-h">Total followers</h2>
-    <p class="fx-sub">Imported days are estimates, counted back from your first logged reading using daily follows and unfollows.</p>
+    <p class="fx-sub">Imported days are estimates, counted back from your first logged reading using daily follows and unfollows. Shorter ranges zoom in, so the scale may not start at zero.</p>
     <div class="fx-chart fx-tall" data-draw="history"></div>
     <ul class="fx-key"><li><i class="k-up"></i>Estimated from X analytics</li><li><i class="k-down"></i>Logged by your tracker</li></ul>
   </section>
@@ -152,7 +164,7 @@ button:disabled { opacity: .6; cursor: default; }
   <div class="fx-row">
     <section class="fx-card" id="daily-growth" >
       <h2 class="fx-h">Followers gained per day</h2>
-      <p class="fx-sub">Last 30 days. Imported days run on X's clock, from 5 PM to 5 PM Mountain in winter.</p>
+      <p class="fx-sub">Imported days run on X's clock, from 5 PM to 5 PM Mountain in winter.</p>
       <div class="fx-chart fx-mid" data-draw="days"></div>
       <ul class="fx-key"><li><i class="k-up"></i>Gained</li><li><i class="k-down"></i>Lost</li><li><i class="k-part"></i>Partial day</li></ul>
     </section>
@@ -344,6 +356,19 @@ app.calc('profile', {
 });
 </script>
 <script>
+// The range buttons set how many days the charts over time show, counted back from the newest data.
+let range = 180;
+try { range = Number(localStorage.getItem('follower-page-range')) || 180; } catch {}
+const rangeButtons = document.querySelectorAll('#ranges button');
+const markRange = () => rangeButtons.forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.days) === range)));
+rangeButtons.forEach((b) => { b.onclick = () => {
+  range = Number(b.dataset.days);
+  try { localStorage.setItem('follower-page-range', String(range)); } catch {}
+  markRange(); app.render();
+}; });
+markRange();
+const recent = (rows, time) => { const end = d3.max(rows, time); return rows.filter((r) => time(r) > end - range * 864e5); };
+const midnight = (t) => +t % 864e5 === 0;
 const int = d3.format(',d'), signed = (v) => v > 0 ? '+' + int(v) : v < 0 ? '−' + int(-v) : '0';
 const one = d3.format(',.1f');
 const when = (at) => new Date(at + 'Z');
@@ -403,8 +428,9 @@ function tooltip(el) {
 const svgIn = (el, w, h, label) => d3.select(el).append('svg').attr('viewBox', [0, 0, w, h]).attr('height', h).attr('role', 'img').attr('aria-label', label);
 
 app.draw('line', (el) => {
-  const data = begin(el, 'readings');
-  if (!data) return;
+  const every = begin(el, 'readings');
+  if (!every) return;
+  const data = recent(every, (d) => +when(d.at));
   const w = el.clientWidth || 600, h = 300;
   const last = data[data.length - 1], lo = d3.min(data, (d) => d.followers), hi = d3.max(data, (d) => d.followers);
   const pad = Math.max(1, (hi - lo) * 0.2);
@@ -418,7 +444,7 @@ app.draw('line', (el) => {
   svg.append('g').selectAll('text').data(yt).join('text').attr('x', m.l - 8).attr('y', y).attr('dy', '.35em').attr('text-anchor', 'end').text(int);
   const short = t[1] - t[0] < 1728e5;
   const tf = d3.utcFormat(t[1] - t[0] < 864e5 ? '%-I:%M %p' : short ? '%b %-d, %-I %p' : '%b %-d');
-  svg.append('g').selectAll('text').data(x.ticks(Math.max(2, Math.floor(w / (short ? 130 : 90))))).join('text').attr('x', x).attr('y', h - 8).attr('text-anchor', 'middle').text(tf);
+  svg.append('g').selectAll('text').data(x.ticks(Math.max(2, Math.floor(w / (short ? 130 : 90)))).filter((v) => short || midnight(v))).join('text').attr('x', x).attr('y', h - 8).attr('text-anchor', 'middle').text(tf);
   svg.append('path').attr('d', d3.line((d) => x(when(d.at)), (d) => y(d.followers))(data)).style('fill', 'none').style('stroke', 'var(--blue)').style('stroke-width', 2.5).style('stroke-linejoin', 'round');
   if (data.length <= 80) svg.append('g').selectAll('circle').data(data.slice(0, -1)).join('circle').attr('cx', (d) => x(when(d.at))).attr('cy', (d) => y(d.followers)).attr('r', 4).style('fill', 'var(--blue)');
   svg.append('circle').attr('cx', x(when(last.at))).attr('cy', y(last.followers)).attr('r', 6).style('fill', 'var(--pink)');
@@ -436,7 +462,7 @@ app.draw('line', (el) => {
 app.draw('days', (el) => {
   const all = begin(el, 'days');
   if (!all) return;
-  const data = all.slice(-30), w = el.clientWidth || 400, h = 240, m = {t: 24, r: 6, b: 28, l: 44};
+  const data = recent(all, (d) => +when(d.date + 'T00:00:00')), w = el.clientWidth || 400, h = 240, m = {t: 24, r: 6, b: 28, l: 44};
   const vals = data.map((d) => d.growth ?? 0);
   const x = d3.scaleBand(data.map((d) => d.date), [m.l, w - m.r]).padding(0.25);
   const y = d3.scaleLinear([Math.min(0, d3.min(vals)), Math.max(0, d3.max(vals))], [h - m.b - (d3.min(vals) < 0 ? 16 : 0), m.t]);
@@ -487,21 +513,23 @@ function imported(el, source = 'analytics') {
   if (el.tagName !== 'SPAN') el.replaceChildren();
   return has ? s.data : null;
 }
-function frame(el, h, label, t, top) {
+function frame(el, h, label, t, top, bottom = 0) {
   const w = el.clientWidth || 600, l = 14 + int(top).length * 7.5;
-  const svg = svgIn(el, w, h, label), x = d3.scaleUtc(t, [l + 6, w - 24]), y = d3.scaleLinear([0, top || 1], [h - 30, 22]).nice(5);
+  const svg = svgIn(el, w, h, label), x = d3.scaleUtc(t, [l + 6, w - 24]), y = d3.scaleLinear([bottom, top || 1], [h - 30, 22]).nice(5);
   const yt = y.ticks(5).filter(Number.isInteger);
   svg.append('g').selectAll('line').data(yt).join('line').attr('x1', l).attr('x2', w - 4).attr('y1', y).attr('y2', y).style('stroke', 'var(--x-chart-grid)');
   svg.append('g').selectAll('text').data(yt).join('text').attr('x', l - 8).attr('y', y).attr('dy', '.35em').attr('text-anchor', 'end').text(int);
-  svg.append('g').selectAll('text').data(x.ticks(Math.max(2, Math.floor(w / 60)))).join('text').attr('x', x).attr('y', h - 8).attr('text-anchor', 'middle').text(dayFmt);
+  svg.append('g').selectAll('text').data(x.ticks(Math.max(2, Math.floor(w / 60))).filter(midnight).filter((v, i, all) => i % Math.ceil(all.length * 52 / (w - l)) === 0)).join('text').attr('x', x).attr('y', h - 8).attr('text-anchor', 'middle').text(dayFmt);
   return {w, svg, x, y};
 }
 app.draw('history', (el) => {
   const est = imported(el, 'history');
   if (!est) return;
-  const a = est.map((d) => ({x: +when(d.date + 'T00:00:00') + 864e5 - 7 * 36e5, n: d.total, sub: day(d.date) + ', estimated (' + signed(d.net) + ')'}));
-  const b = app.data('readings').data.map((d) => ({x: +when(d.at), n: d.followers, sub: stamp(when(d.at)) + ', logged'}));
-  const all = [...a, ...b], {svg, x, y} = frame(el, 300, 'Line chart of total followers, from about ' + int(a[0].n) + ' to ' + int(b[b.length - 1].n), d3.extent(all, (d) => d.x), d3.max(all, (d) => d.n));
+  const past = est.map((d) => ({x: +when(d.date + 'T00:00:00') + 864e5 - 7 * 36e5, n: d.total, sub: day(d.date) + ', estimated (' + signed(d.net) + ')'}));
+  const real = app.data('readings').data.map((d) => ({x: +when(d.at), n: d.followers, sub: stamp(when(d.at)) + ', logged'}));
+  const all = recent([...past, ...real], (d) => d.x), a = all.filter((d) => past.includes(d)), b = all.filter((d) => real.includes(d));
+  const low = d3.min(all, (d) => d.n), high = d3.max(all, (d) => d.n);
+  const {svg, x, y} = frame(el, 300, 'Line chart of total followers, from about ' + int(all[0].n) + ' to ' + int(b[b.length - 1].n), d3.extent(all, (d) => d.x), high, low > high * 0.6 ? Math.max(0, low - (high - low) * 0.15) : 0);
   const line = d3.line((d) => x(d.x), (d) => y(d.n));
   for (const [rows, color] of [[a, 'var(--blue)'], [b, 'var(--pink)']]) svg.append('path').attr('d', line(rows)).style('fill', 'none').style('stroke', color).style('stroke-width', 2.5).style('stroke-linejoin', 'round');
   const last = b[b.length - 1];
@@ -515,10 +543,11 @@ app.draw('history', (el) => {
   }).on('pointerleave', () => { ring.style('display', 'none'); tip.hide(); });
 });
 app.draw('activity', (el) => {
-  const data = imported(el);
-  if (!data) return;
+  const every = imported(el);
+  if (!every) return;
+  const data = recent(every, (d) => +when(d.date + 'T00:00:00'));
   const name = document.getElementById('metric').value, t = data.map((d) => +when(d.date + 'T00:00:00'));
-  const {w, svg, x, y} = frame(el, 240, 'Bar chart of daily ' + name.toLowerCase(), [t[0], t[t.length - 1]], d3.max(data, (d) => d[name]));
+  const {w, svg, x, y} = frame(el, 240, 'Bar chart of daily ' + name.toLowerCase(), [t[0] - 432e5, t[t.length - 1] + 432e5], d3.max(data, (d) => d[name]));
   const bw = Math.max(1, (x(t[1] ?? t[0] + 864e5) - x(t[0])) * 0.72);
   svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d, i) => x(t[i]) - bw / 2).attr('width', bw).attr('y', (d) => y(d[name])).attr('height', (d) => y(0) - y(d[name])).style('fill', name === 'Unfollows' ? 'var(--pink)' : 'var(--blue)');
   const tip = tooltip(el);
