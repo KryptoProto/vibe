@@ -8,11 +8,8 @@
 <title>X follower growth</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23151827'/%3E%3Cpath d='M6 23l7-7 5 4 8-11' fill='none' stroke='%235BCEFA' stroke-width='3'/%3E%3Ccircle cx='26' cy='9' r='3' fill='%23F5A9B8'/%3E%3C/svg%3E">
 <script>
-// ===== SETTINGS =====
-// The Google client ID and the sheet this page reads.
-const GOOGLE_CLIENT_ID = "598354901387-eca14ep35u458b27boeuf2qa7bv8lsg7.apps.googleusercontent.com";
-const SHEET_ID = "1Udzl6RaUbYesXgA9TAfEFHzyObi3qP0YXJd5f9iT8mw";
-// ====================
+// The address that checks the login and sends back the numbers.
+const LOGIN_URL = "https://script.google.com/macros/s/AKfycbxy4HFzRzdQejgMHgzfohllakd3jZxzUDE_dKiYLwnyUae5YCiwT7vGakVola6BV0ieqQ/exec";
 </script>
 <style>
 :root { --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --font-serif: Georgia, "Times New Roman", serif; }
@@ -77,12 +74,20 @@ button:disabled { opacity: .6; cursor: default; }
 .gate h1 { font: 400 32px/1.2 var(--font-serif); margin: 0; }
 .gate p { margin: 0; max-width: 42ch; font-size: 15px; line-height: 1.5; color: #a3aac2; }
 .gate button { background: #5BCEFA; border-color: #5BCEFA; color: #0c0e18; font-size: 16px; padding: 12px 22px; }
+.gate form { display: grid; gap: 14px; width: min(300px, 84vw); text-align: left; }
+.gate label { display: grid; gap: 6px; font-size: 14px; color: #a3aac2; }
+.gate input { font: 16px var(--font-sans); padding: 11px 12px; border-radius: 8px; border: 1px solid #3a4160; background: #151827; color: #f1f3fb; width: 100%; box-sizing: border-box; }
+.gate input:focus-visible { outline: 2px solid #5BCEFA; outline-offset: 1px; }
 </style>
 </head>
 <body>
 <section class="gate" id="gate" hidden>
   <h1>Private page</h1>
-  <button type="button" id="signin">Sign in with Google</button>
+  <form id="login">
+    <label>Username<input id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Password<input id="pass" name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit" id="signin">Sign in</button>
+  </form>
   <p id="gate-msg" role="status"></p>
 </section>
 <main class="fx" id="page" hidden><div class="fx-in">
@@ -435,83 +440,50 @@ app.draw('rows', (el) => {
 </script>
 <script>
 const $ = (id) => document.getElementById(id);
-let token = null, tokenClient = null, lastWidth = 0;
-const KEY = 'follower-page-token';
-const keep = (t) => { token = t; try { t ? sessionStorage.setItem(KEY, JSON.stringify(t)) : sessionStorage.removeItem(KEY); } catch {} };
-const valid = () => token && token.until > Date.now();
-
-function gate(msg = '') { $('page').hidden = true; $('gate').hidden = false; $('gate-msg').textContent = msg; $('signin').disabled = false; }
+const KEY = 'follower-page-login';
+let token = null, lastWidth = 0;
+const keep = (t) => { token = t; try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch {} };
+const says = {
+  wrong: "That username or password isn't right.",
+  locked: 'Too many wrong tries. Wait 15 minutes, then try again.',
+  expired: 'Sign in again to see the latest numbers.',
+  setup: "The login isn't set up yet. Add a username and a password of at least 12 characters.",
+  server: 'The server had a problem. Try again in a minute.'
+};
+function gate(msg = '') { $('page').hidden = true; $('gate').hidden = false; $('gate-msg').textContent = msg; }
 function note(msg) { $('note').textContent = msg; $('note').hidden = !msg; }
-function open() { $('gate').hidden = true; $('page').hidden = false; }
+function busy(on) { $('refresh').disabled = $('signin').disabled = on; $('signin').textContent = on ? 'Signing in…' : 'Sign in'; }
 
-async function loadSheet() {
-  if (!valid()) { keep(null); return gate('Your sign-in expired. Sign in again to see the latest numbers.'); }
-  $('refresh').disabled = true;
+async function load(body) {
+  busy(true);
   try {
-    const q = new URLSearchParams([['ranges', 'Followers!A:I'], ['ranges', 'Dashboard!A:B']]);
-    const r = await fetch('https://sheets.googleapis.com/v4/spreadsheets/' + SHEET_ID + '/values:batchGet?' + q, {headers: {Authorization: 'Bearer ' + token.value}});
-    if (r.status === 401) { keep(null); return gate('Your sign-in expired. Sign in again to see the latest numbers.'); }
-    if (r.status === 403 || r.status === 404) {
-      const why = await r.json().catch(() => null);
-      const off = JSON.stringify(why || '').includes('SERVICE_DISABLED');
-      keep(null);
-      return gate(off ? 'The Google Sheets API is not turned on for this project yet.' : "This account doesn't have access.");
+    const r = await fetch(LOGIN_URL, {method: 'POST', body: JSON.stringify(body)});
+    if (!r.ok) throw new Error('Login service answered ' + r.status);
+    const d = await r.json();
+    if (d.error) {
+      if (d.error === 'server' && !$('page').hidden) return note(says.server);
+      if (d.error === 'expired' || d.error === 'setup') keep(null);
+      return gate(says[d.error] || says.server);
     }
-    if (!r.ok) throw new Error('Google Sheets answered ' + r.status);
-    const [log, settings] = (await r.json()).valueRanges;
-    open(); note('');
-    app.load({log: log.values || [], settings: settings.values || []});
+    keep(d.token);
+    $('pass').value = '';
+    $('gate').hidden = true; $('page').hidden = false; note('');
+    app.load({log: d.log, settings: d.settings});
   } catch (e) {
     console.error(e);
     const msg = "The numbers didn't load. Check your connection and try again.";
     $('page').hidden ? gate(msg) : note(msg);
-  } finally { $('refresh').disabled = false; }
+  } finally { busy(false); }
 }
 
-function signIn() {
-  if (!window.google?.accounts) return gate("Google sign-in didn't load. Check your connection or ad blocker, then reload the page.");
-  const scope = 'https://www.googleapis.com/auth/spreadsheets.readonly';
-  tokenClient ??= google.accounts.oauth2.initTokenClient({
-    client_id: GOOGLE_CLIENT_ID, scope,
-    callback: (r) => {
-      if (r.error || !google.accounts.oauth2.hasGrantedAllScopes(r, scope)) return gate("Sign-in didn't finish. Allow access to your spreadsheets and try again.");
-      keep({value: r.access_token, until: Date.now() + (Number(r.expires_in) - 60) * 1000});
-      loadSheet();
-    },
-    error_callback: () => gate("Sign-in didn't finish. Try again.")
-  });
-  tokenClient.requestAccessToken();
-}
-
-// Made-up readings, shown only while GOOGLE_CLIENT_ID is empty.
-function sample() {
-  const rows = [['Date', 'Time', 'Account', 'Followers', 'Change', 'Following', 'Posts', 'Listed', 'Notes']];
-  const steps = [2, 3, 5, 4, 1, 2, 6, 3, 0, 3, 8, 5, -1, 2, 4, 2, 1, -2, 3, 1, 4, 6, 9, 3, -3, -4, 1, 0];
-  let n = 5000, i = 0;
-  for (let d = 0; d < 35; d++) for (const h of ['00', '06', '12', '18']) {
-    n += steps[i % steps.length] + (i++ % 5 === 0 ? 2 : 0);
-    rows.push([new Date(Date.UTC(2026, 0, 5 + d)).toISOString().slice(0, 10), h + ':08:00', 'sample', String(n), '', '1,200', String(300 + d), '5']);
-  }
-  return rows;
-}
-
+$('login').onsubmit = (e) => { e.preventDefault(); load({user: $('user').value, pass: $('pass').value}); };
+$('refresh').onclick = () => load({token});
+$('signout').onclick = () => { keep(null); app.load({log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []}); gate(); };
 addEventListener('resize', () => { if (innerWidth !== lastWidth && !$('page').hidden) { lastWidth = innerWidth; app.render(); } });
-if (!GOOGLE_CLIENT_ID) {
-  open();
-  note('Sample data. These numbers are made up to show the layout.');
-  $('signout').hidden = $('refresh').hidden = true;
-  app.load({log: sample(), settings: [['Milestone every', '1,000']]});
-} else {
-  const s = document.createElement('script');
-  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
-  document.head.append(s);
-  $('signin').onclick = signIn;
-  $('refresh').onclick = loadSheet;
-  $('signout').onclick = () => { if (token && window.google?.accounts) google.accounts.oauth2.revoke(token.value); keep(null); app.load({log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []}); gate(); };
-  try { token = JSON.parse(sessionStorage.getItem(KEY)); } catch {}
-  valid() ? loadSheet() : gate();
-  setInterval(() => { if (!$('page').hidden && !document.hidden && valid()) loadSheet(); }, 6e5);
-}
+setInterval(() => { if (!$('page').hidden && !document.hidden && token) load({token}); }, 6e5);
+try { token = localStorage.getItem(KEY); } catch {}
+gate();
+if (token) load({token});
 </script>
 </body>
 </html>
