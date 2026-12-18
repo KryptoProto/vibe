@@ -722,7 +722,7 @@ const says = {
   setup: "The login isn't set up yet. Add a username and a password of at least 12 characters.",
   server: 'The server had a problem. Try again in a minute.'
 };
-function gate(msg = '') { $('page').hidden = true; $('gate').hidden = false; $('gate-msg').textContent = msg; }
+function gate(msg = '') { document.title = 'Login'; $('page').hidden = true; $('gate').hidden = false; $('gate-msg').textContent = msg; }
 function note(msg) { $('note').textContent = msg; $('note').hidden = !msg; }
 function busy(on) { $('refresh').disabled = $('signin').disabled = on; $('signin').textContent = on ? 'Signing in…' : 'Sign in'; }
 
@@ -739,7 +739,7 @@ async function load(body) {
     }
     keep(d.token);
     $('pass').value = '';
-    $('gate').hidden = true; $('page').hidden = false; note('');
+    $('gate').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
     app.load({log: d.log, settings: d.settings, analytics: d.analytics || []});
   } catch (e) {
     console.error(e);
