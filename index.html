@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a0c11">
-<title>Login</title>
+<title>Loading…</title>
+<script>if(/(^|; )tabs=./.test(document.cookie)){const s=document.createElement("script");s.src="https://dashboard.alyxyeen.com/tabs.js";s.dataset.manual="";document.head.append(s)}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0c11'/%3E%3Cpath d='M6 23l7-7 5 4 8-11' fill='none' stroke='%235BCEFA' stroke-width='3'/%3E%3Ccircle cx='26' cy='9' r='3' fill='%23F5A9B8'/%3E%3C/svg%3E">
 <script>
 // The server that checks the login and sends back the numbers.
@@ -105,6 +106,7 @@ td:first-child { font-weight: 600; }
 .foot { margin-top: 96px; padding-bottom: 56px; font-size: 15px; color: var(--soft); }
 .foot p { max-width: 76ch; }
 
+.wait { padding: 32px; text-align: center; color: var(--soft); }
 .gate { min-height: 100vh; display: grid; align-items: center; padding: 32px; }
 .gate-card { width: min(380px, 100%); margin: 0 auto; }
 .gate h1 { margin: 0 0 26px -.03em; font-size: 60px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02em; line-height: 1; }
@@ -125,6 +127,8 @@ td:first-child { font-weight: 600; }
 </style>
 </head>
 <body>
+<site-tabs site="dashboard"></site-tabs>
+<p class="wait" id="wait" role="status">Loading…</p>
 <section class="gate" id="gate" hidden><div class="gate-card">
   <h1>Login</h1>
   <form id="login">
@@ -135,7 +139,6 @@ td:first-child { font-weight: 600; }
   <p id="gate-msg" role="status"></p>
 </div></section>
 <main id="page" hidden>
-<site-tabs site="dashboard"></site-tabs>
 <header class="top"><div class="wrap">
   <h1 class="who">@<span data-draw="account">—</span></h1>
   <div class="ranges" id="ranges" role="group" aria-label="Date range">
@@ -746,7 +749,9 @@ function store(op, value) {
     storeReady.then(() => storeFrame.contentWindow.postMessage({type: 'gate', id, op, ...(op === 'set' && {token: value})}, STORE_ORIGIN));
   });
 }
-function gate(msg = '') { document.title = 'Login'; $('page').hidden = true; $('gate').hidden = false; $('gate-msg').textContent = msg; }
+function gate(msg = '') { document.title = 'Login'; $('page').hidden = $('wait').hidden = true; $('gate').hidden = false; $('gate-msg').textContent = msg; }
+// Signed in, but nothing arrived: says so instead of asking for a password.
+function stuck(msg) { $('gate').hidden = $('page').hidden = true; $('wait').textContent = msg; $('wait').hidden = false; }
 function note(msg) { $('note').textContent = msg; $('note').hidden = !msg; }
 function busy(on) { $('refresh').disabled = $('signin').disabled = on; $('signin').textContent = on ? 'Signing in…' : 'Sign in'; }
 
@@ -772,7 +777,8 @@ async function tabs() {
 function lock(msg) {
   token = null;
   tabsFor = null;
-  document.cookie = 'tabs=; domain=alyxyeen.com; path=/; max-age=0; secure';
+  if (window.SiteTabs) SiteTabs.clear();
+  else document.cookie = 'tabs=; domain=alyxyeen.com; path=/; max-age=0; secure';
   for (const k in picks) delete picks[k];
   app.load(EMPTY);
   gate(msg);
@@ -781,9 +787,9 @@ function lock(msg) {
 async function show() {
   const r = await fetch(SERVER + '/dashboard', {headers: {Authorization: 'Bearer ' + token}});
   if (r.status === 401) { await store('clear'); return lock('Sign in again to see the latest numbers.'); }
-  if (!r.ok) return $('page').hidden ? gate(SOURCE) : note(SOURCE);
+  if (!r.ok) return $('page').hidden ? stuck(SOURCE) : note(SOURCE);
   const d = await r.json();
-  $('gate').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
+  $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
   tabs();
   app.load({log: d.log, settings: d.settings, analytics: d.analytics || []});
 }
@@ -793,7 +799,7 @@ async function run(job) {
   working = true; busy(true);
   try { await job(); } catch (e) {
     console.error(e);
-    $('page').hidden ? gate(OFFLINE) : note(OFFLINE);
+    $('page').hidden ? (token ? stuck : gate)(OFFLINE) : note(OFFLINE);
   } finally { working = false; busy(false); }
 }
 
@@ -801,10 +807,10 @@ async function run(job) {
 const sync = () => run(async () => {
   const s = await store('get');
   if (s.ok) {
-    if (!s.token) { if (token) lock(); return; }
+    if (!s.token) { if (token || $('gate').hidden) lock(); return; }
     token = s.token;
   }
-  if (token) await show();
+  if (token) await show(); else if ($('gate').hidden) gate();
 });
 
 $('login').onsubmit = (e) => {
@@ -825,7 +831,6 @@ addEventListener('resize', () => { if (innerWidth !== lastWidth && !$('page').hi
 setInterval(() => { if (!$('page').hidden && !document.hidden) sync(); }, 6e5);
 // Forgets the login this page kept on its own before it shared one.
 try { localStorage.removeItem('follower-page-login'); } catch {}
-gate();
 sync();
 </script>
 </body>
