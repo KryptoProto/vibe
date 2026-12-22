@@ -731,7 +731,7 @@ const says = {
 const OFFLINE = "The numbers didn't load. Check your connection and try again.";
 const SOURCE = "You're signed in, but the numbers didn't load. Try again in a minute.";
 
-// The shared login lives in a hidden frame. No answer in 3 seconds counts as unavailable.
+// The shared login lives in a hidden frame. No answer in 10 seconds counts as unavailable.
 const STORE_ORIGIN = new URL(STORE).origin;
 const storeFrame = document.createElement('iframe');
 const storeReady = new Promise((ok) => { storeFrame.onload = ok; });
@@ -744,7 +744,7 @@ function store(op, value) {
     const hear = (e) => {
       if (e.origin === STORE_ORIGIN && e.source === storeFrame.contentWindow && e.data && e.data.type === 'gate' && e.data.id === id) finish({ok: true, token: e.data.token || null});
     };
-    const timer = setTimeout(() => finish({ok: false, token: null}), 3000);
+    const timer = setTimeout(() => finish({ok: false, token: null}), 10000);
     addEventListener('message', hear);
     storeReady.then(() => storeFrame.contentWindow.postMessage({type: 'gate', id, op, ...(op === 'set' && {token: value})}, STORE_ORIGIN));
   });
