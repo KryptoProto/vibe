@@ -39,6 +39,10 @@ button:disabled { opacity: .55; cursor: default; }
 .top { position: sticky; top: 0; z-index: 10; background: var(--night); }
 .top .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 28px; padding-top: 14px; padding-bottom: 14px; }
 .who { margin-right: auto; font-weight: 600; }
+/* the site menu button sits in the top left corner, above this bar until the page is scrolled */
+site-tabs { z-index: 11; }
+@media (max-width: 1240px) { site-tabs:not([hidden]) ~ #page .who { margin-left: 34px; } }
+@media (max-width: 620px) { site-tabs:not([hidden]) ~ #page .who { margin-left: 48px; } }
 .ranges { display: flex; gap: 4px; }
 .ranges button { min-width: 48px; padding: 7px 10px; border: 0; background: none; border-radius: 99px; color: var(--soft); font-weight: 500; font-size: 15px; }
 .ranges button:hover { color: var(--white); background: var(--lift); }
