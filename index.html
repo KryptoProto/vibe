@@ -8,11 +8,10 @@
 <title>Loading…</title>
 <script>if(/(^|; )tabs=./.test(document.cookie)){const s=document.createElement("script");s.src="https://dashboard.alyxyeen.com/tabs.js";s.dataset.manual="";document.head.append(s)}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0c11'/%3E%3Cpath d='M6 23l7-7 5 4 8-11' fill='none' stroke='%235BCEFA' stroke-width='3'/%3E%3Ccircle cx='26' cy='9' r='3' fill='%23F5A9B8'/%3E%3C/svg%3E">
+<script src="https://glowup.alyxyeen.com/gate.js?v=2"></script>
 <script>
 // The server that checks the login and sends back the numbers.
 const SERVER = "https://page-gate.page-gate.workers.dev";
-// The page that remembers the login for every alyxyeen.com site that shares it.
-const STORE = "https://glowup.alyxyeen.com/session.html";
 // The tab bar that every site shares. It loads after sign in.
 const TABS = "https://dashboard.alyxyeen.com/tabs.js";
 </script>
@@ -731,24 +730,6 @@ const says = {
 const OFFLINE = "The numbers didn't load. Check your connection and try again.";
 const SOURCE = "You're signed in, but the numbers didn't load. Try again in a minute.";
 
-// The shared login lives in a hidden frame. No answer in 10 seconds counts as unavailable.
-const STORE_ORIGIN = new URL(STORE).origin;
-const storeFrame = document.createElement('iframe');
-const storeReady = new Promise((ok) => { storeFrame.onload = ok; });
-storeFrame.hidden = true; storeFrame.src = STORE; document.body.append(storeFrame);
-let asked = 0;
-function store(op, value) {
-  return new Promise((done) => {
-    const id = 'd' + (++asked);
-    const finish = (r) => { clearTimeout(timer); removeEventListener('message', hear); done(r); };
-    const hear = (e) => {
-      if (e.origin === STORE_ORIGIN && e.source === storeFrame.contentWindow && e.data && e.data.type === 'gate' && e.data.id === id) finish({ok: true, token: e.data.token || null});
-    };
-    const timer = setTimeout(() => finish({ok: false, token: null}), 10000);
-    addEventListener('message', hear);
-    storeReady.then(() => storeFrame.contentWindow.postMessage({type: 'gate', id, op, ...(op === 'set' && {token: value})}, STORE_ORIGIN));
-  });
-}
 function gate(msg = '') { document.title = 'Login'; $('page').hidden = $('wait').hidden = true; $('gate').hidden = false; $('gate-msg').textContent = msg; }
 // Signed in, but nothing arrived: says so instead of asking for a password.
 function stuck(msg) { $('gate').hidden = $('page').hidden = true; $('wait').textContent = msg; $('wait').hidden = false; }
@@ -786,7 +767,7 @@ function lock(msg) {
 
 async function show() {
   const r = await fetch(SERVER + '/dashboard', {headers: {Authorization: 'Bearer ' + token}});
-  if (r.status === 401) { await store('clear'); return lock('Sign in again to see the latest numbers.'); }
+  if (r.status === 401) { await Gate.signOut(); return lock('Sign in again to see the latest numbers.'); }
   if (!r.ok) return $('page').hidden ? stuck(SOURCE) : note(SOURCE);
   const d = await r.json();
   $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
@@ -805,12 +786,10 @@ async function run(job) {
 
 // Follows the shared login: signing in or out on another page counts here too.
 const sync = () => run(async () => {
-  const s = await store('get');
-  if (s.ok) {
-    if (!s.token) { if (token || $('gate').hidden) lock(); return; }
-    token = s.token;
-  }
-  if (token) await show(); else if ($('gate').hidden) gate();
+  const now = await Gate.token();
+  if (!now) { if (token || $('gate').hidden) lock(); return; }
+  token = now;
+  await show();
 });
 
 $('login').onsubmit = (e) => {
@@ -820,12 +799,12 @@ $('login').onsubmit = (e) => {
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return gate(says[d.error] ? says[d.error](d) : 'The server had a problem. Try again in a minute.');
     token = d.token; $('pass').value = '';
-    await store('set', token);
+    Gate.save(token);
     await show();
   });
 };
 $('refresh').onclick = sync;
-$('signout').onclick = () => { lock(); store('clear'); };
+$('signout').onclick = () => { lock(); Gate.signOut(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
 addEventListener('resize', () => { if (innerWidth !== lastWidth && !$('page').hidden) { lastWidth = innerWidth; app.render(); } });
 setInterval(() => { if (!$('page').hidden && !document.hidden) sync(); }, 6e5);
