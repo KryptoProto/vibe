@@ -49,6 +49,10 @@ h1 { font-size: 46px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02
 .warn { margin-top: 12px; padding: 12px 14px; background: var(--pink); color: #0a0c11; border-radius: 12px; font-weight: 550; font-size: 15px; }
 .warn a { font-weight: 700; }
 
+.auto { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-top: 12px; padding: 4px 14px; min-height: 52px; background: var(--lift); border-radius: 12px; font-size: 15px; font-weight: 550; }
+.auto button { flex: none; min-height: 44px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
+#auto .btn { margin-top: 14px; width: 100%; }
+
 .done { padding: 14px 0 0; }
 .done .row { display: grid; grid-template-columns: 96px 1fr; gap: 16px; margin-top: 18px; align-items: center; }
 .done .row .pic { margin: 0 !important; height: 120px !important; border-radius: 12px; }
@@ -149,6 +153,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     root.innerHTML = `<style>${CSS}</style><main><div class="load" id="load" role="status">Loading…</div><div id="all" hidden>
       <section id="today"></section>
       <section><h2>Next up</h2><p class="soft small" id="nextsay"></p><div class="strip" id="strip"></div><button class="link" id="attime" data-do="time"></button></section>
+      <section id="auto" hidden></section>
       <section><h2>Results</h2><div id="results"></div></section>
       <section id="library"><h2>Library</h2>
         <div class="pills" id="lists"></div>
@@ -206,6 +211,36 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     const isToday = () => S.day === S.today;
     const tomorrow = (day) => day === add(S.today, 1);
 
+    // ---------- automatic reposts ----------
+    const TROUBLE = {
+      signin: "X ended the sign-in, so automatic reposts are off. Connect X again below.",
+      credits: "Today's repost didn't go out because your X credits ran out. Add some at console.x.com, or repost it yourself.",
+      already: "Today's repost didn't go out because you've already reposted this post. Undo that on X, then repost it yourself.",
+      refused: "X turned down today's repost. Check the post on X, or repost it yourself.",
+      busy: "X didn't answer after three tries. Check whether today's repost went out before doing it yourself.",
+    };
+    // The line under today's pick.
+    function autoLine() {
+      const a = S.auto;
+      if (!a) return "";
+      if (a.problem) return `<p class="warn">${TROUBLE[a.problem] || TROUBLE.refused}</p>`;
+      if (a.today === "set") return `<div class="auto"><span>Goes out by itself at ${hour(S.time)}</span><button data-do="autoSkip">Not today</button></div>`;
+      if (a.today === "skipped") return '<div class="auto"><span>Won\'t go out by itself today</span><button data-do="autoSkip">Undo</button></div>';
+      return "";
+    }
+    function drawAuto() {
+      const a = S.auto;
+      $("auto").hidden = !a;
+      if (!a) return;
+      const off = '<div class="links"><button class="link" data-do="disconnect">Disconnect X</button></div>';
+      $("auto").innerHTML = "<h2>Automatic reposts</h2>" + (
+        !a.ready ? '<p class="soft">Not set up yet. The server still needs the keys from your X app.</p>'
+        : !a.handle ? '<p class="soft">Your daily pick can go out by itself. Connect X first, then turn it on.</p><button class="btn" data-do="connect">Connect X</button>'
+        : a.on ? `<p class="soft">On for @${esc(a.handle)}. Your pick goes out at ${hour(S.time)} every day.</p><button class="btn" data-do="autoOff">Turn off</button>${off}`
+        : `<p class="soft">Off. X is connected as @${esc(a.handle)}.</p><button class="btn" data-do="autoAsk">Turn on</button>${off}`);
+    }
+    const auto = (path, body) => work(async () => { asked++; S.auto = (await call(path, body)).auto; draw(); return S.auto; });
+
     // ---------- sections ----------
     function draw() {
       const p = first(), done = doneToday(), hero = p && (isToday() || !done);
@@ -214,7 +249,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         $("today").innerHTML = `<div class="pic">${inside(p, true)}
             <div class="over a"><h1>${live ? "Today" : tomorrow(S.day) ? "Tomorrow" : "Up first"}</h1><p>${long(S.day)}${S.time ? ` at <button class="at" data-do="time" aria-label="Change the repost time, now ${hour(S.time)}">${hour(S.time)}</button>` : ""}</p></div>
             <div class="over b"><p class="small">${kind(p)}</p><p class="why">${why(p)}</p></div></div>
-          ${warn(p)}${stats(p)}<p class="cap">${esc(p.text)}</p>
+          ${S.auto && S.auto.on ? "" : warn(p)}${live ? autoLine() : ""}${stats(p)}<p class="cap">${esc(p.text)}</p>
           <div class="acts">${link(p, opened === p.id ? "" : "go", 'data-do="open"')}${live ? `<button class="btn ${opened === p.id ? "go" : ""}" data-do="done">Done</button>` : '<button class="btn" data-do="swap" data-i="0">Swap</button>'}</div>
           <div class="links">${live ? '<button class="link" data-do="skip">Skip for now</button>' : "<span></span>"}<button class="link" data-do="never" data-id="${p.id}">Never repost</button></div>`;
       } else if (done && P[done.id]) {
@@ -231,6 +266,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       $("attime").hidden = !S.time;
       $("attime").textContent = S.time ? `Repost time: ${hour(S.time)}. Change it` : "";
       $("exact").textContent = S.exactFrom ? `Exact from your X export for posts since ${say(S.exactFrom, { month: "long", day: "numeric" })}. Older posts use X's API numbers.` : "These are X's API numbers. Import an export for exact ones.";
+      drawAuto();
       drawResults();
       const keep = $("tag").value;
       $("tag").innerHTML = '<option value="">All tags</option>' + S.tags.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
@@ -301,6 +337,18 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
         <button class="btn go" data-do="saveTime">Save</button>`, "Repost time");
     }
+    function autoSheet() {
+      open = () => autoSheet();
+      sheet(`<p>Your pick goes out on X at ${hour(S.time)} every day until you turn this off.</p>
+        <dl class="facts"><div><dt>Before each one</dt><dd>An alert an hour ahead, if reminders are on</dd></div><div><dt>To stop one</dt><dd>Tap Not today, or Skip for another pick</dd></div><div><dt>Cost</dt><dd>About 2¢ each, from your X credits</dd></div><div><dt>Repeats</dt><dd>The older repost is undone first, for 1¢ more</dd></div></dl>
+        <button class="btn go" data-do="autoOn">Turn on</button>`, "Automatic reposts");
+    }
+    function connectSheet(url) {
+      open = null;
+      sheet(`<p>X will ask you to let your app repost for you. Sign in there as the account you repost from, then come back here.</p>
+        <p class="soft small" style="margin-top:10px">X charges your credits 1¢ to check the account. Nothing is reposted until you turn it on.</p>
+        <a class="btn go" href="${https(url)}" target="_blank" rel="noopener" data-do="leave">Continue on X</a>`, "Connect X");
+    }
     function tagSheet(error = "") {
       open = () => tagSheet();
       sheet(`${S.tags.map((t) => `<div class="edit"><input value="${esc(t.name)}" maxlength="24" aria-label="Tag name" data-t="${esc(t.id)}">${t.id === "dated" ? "<span></span>" : `<button class="btn" data-do="removeTag" data-t="${esc(t.id)}">Remove</button>`}</div>`).join("")}
@@ -350,7 +398,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       open: () => { opened = S.queue[0].id; setTimeout(() => S && draw(), 300); },
       done: async () => { const s = await change("done", { id: S.queue[0].id }); if (s) top0(); },
       undone: async (b) => { opened = null; await change("undone", { id: b.dataset.id }); },
-      skip: async () => { const s = await change("skip", { id: S.queue[0].id }); if (s) s.same ? toast("There's nothing else to suggest right now.") : toast("Skipped for now.", s.rev); },
+      skip: async () => { const s = await change("skip", { id: S.queue[0].id }); if (s) s.same ? toast("There's nothing else to suggest right now.") : toast(s.auto && s.auto.today === "set" ? `Skipped. This one goes out at ${hour(s.time)}.` : "Skipped for now.", s.rev); },
       never: async (b) => {
         const id = b.dataset.id, off = P[id].never, s = await change("never", { id, on: !off });
         if (!s) return;
@@ -382,6 +430,13 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         dispatchEvent(new CustomEvent("repost-time", { detail: saved }));
         toast(`Saved. Your repost time is ${hour(saved)}.`);
       }),
+      autoSkip: async () => { const skip = S.auto.today !== "skipped", a = await auto("/auto", { skip }); if (a) toast(skip ? "Today's pick stays here for tomorrow." : `It goes out at ${hour(S.time)}.`); },
+      autoAsk: () => autoSheet(),
+      autoOn: async () => { const a = await auto("/auto", { on: true }); if (a) { sheet(""); toast(a.today === "set" ? `On. Today's pick goes out at ${hour(S.time)}.` : `On. The next one goes out at ${hour(S.time)}.`); } },
+      autoOff: async () => { if (await auto("/auto", { on: false })) toast("Automatic reposts are off."); },
+      connect: async () => { const r = await work(() => call("/x/connect")); if (r) connectSheet(r.url); },
+      leave: () => setTimeout(() => sheet(""), 300),
+      disconnect: async () => { if (await auto("/x/disconnect")) toast("X is disconnected."); },
       tags: () => tagSheet(),
       addTag: async () => { const s = await change("addTag", { name: $("newtag").value }); if (s) tagSheet(s.error); },
       removeTag: async (b) => { const s = await change("removeTag", { tag: b.dataset.t }); if (s) { tagSheet(s.error); if (!s.error) toast("Tag removed.", s.rev); } },
@@ -414,7 +469,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("sheet").firstChild && !busy) sheet(""); });
     // The Reminders panel can change the time too, so both follow this event.
-    addEventListener("repost-time", (e) => { if (S) { S.time = e.detail; draw(); } });
+    addEventListener("repost-time", (e) => { if (S) { S.time = e.detail; draw(); if (S.auto) load(); } });
     // A picture that can't load is tried once at its full address, then left out.
     root.addEventListener("error", (e) => {
       const i = e.target;
