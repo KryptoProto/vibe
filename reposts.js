@@ -149,7 +149,6 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
   const long = (day) => say(day, { weekday: "long", month: "long", day: "numeric" });
   const clock = (at) => new Date(at).toLocaleTimeString("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" });
   const hour = (t) => { const [h, m] = t.split(":").map(Number); return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); };
-  const half = (t) => String((+t.slice(0, 2) + 12) % 24).padStart(2, "0") + t.slice(2);
   const https = (u) => (/^https:\/\//.test(u || "") ? esc(u) : "");
   const smaller = (u) => (/^https:\/\/pbs\.twimg\.com\/[^?]+$/.test(u) ? u + "?name=small" : u);
 
@@ -336,11 +335,10 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         ${link(p)}
         <div class="links"><button class="link" data-do="never" data-id="${id}">${p.never ? "Allow reposting again" : "Never repost"}</button><span class="link" style="text-decoration:none;display:flex;align-items:center">${md(p.day)}, ${p.label === "Exact" ? "exact numbers" : "API numbers"}</span></div>`, p.type === "video" ? "Video" : "Photo");
     }
-    let moved = "photo"; // the time that was changed last. The other follows it
     function timeSheet(error = "") {
       open = () => timeSheet();
-      sheet(`<p class="soft">Change either one. The other stays 12 hours apart. Reminders and automatic reposts use these times.</p>
-        ${byTime().map((t) => `<label>${NAME[t]}, Denver time<input type="time" id="time-${t}" data-time="${t}" value="${esc(S.times[t])}" required></label>`).join("")}
+      sheet(`<p class="soft">Reminders and automatic reposts use these times.</p>
+        ${byTime().map((t) => `<label>${NAME[t]}, Denver time<input type="time" id="time-${t}" value="${esc(S.times[t])}" required></label>`).join("")}
         ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
         <button class="btn go" data-do="saveTime">Save</button>`, "Repost times");
     }
@@ -429,10 +427,10 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       tag: async (b) => { const { id, t } = b.dataset; if (await change("tag", { id, tag: t, on: !P[id].tags.includes(t) })) postSheet(id); },
       time: () => timeSheet(),
       saveTime: () => work(async () => {
-        const time = $("time-" + moved).value;
-        if (!time) return timeSheet("Choose a time first.");
+        const picked = Object.fromEntries(TYPES.map((t) => [t, $("time-" + t).value]));
+        if (!TYPES.every((t) => picked[t])) return timeSheet("Choose both times first.");
         asked++;
-        Object.assign(S, await call("/times", { type: moved, time }));
+        Object.assign(S, await call("/times", picked));
         sheet(""); draw();
         toast(`Saved. ${times()}.`);
       }),
@@ -474,12 +472,6 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       act[b.dataset.do](b);
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("sheet").firstChild && !busy) sheet(""); });
-    root.addEventListener("input", (e) => {
-      const t = e.target.dataset.time;
-      if (!t || !e.target.value) return;
-      moved = t;
-      for (const o of TYPES) if (o !== t) $("time-" + o).value = half(e.target.value);
-    });
     // A picture that can't load is tried once at its full address, then left out.
     root.addEventListener("error", (e) => {
       const i = e.target;
