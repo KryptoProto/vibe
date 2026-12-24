@@ -117,7 +117,13 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
 .gone { opacity: .55; pointer-events: none; }
 .load { padding: 64px 0; text-align: center; color: var(--soft); }
 .load .btn { margin: 18px auto 0; width: 200px; }
-.res .when { display: block; font-weight: 600; }
+.res .when { display: block; font-size: 14px; color: var(--soft); }
+.res .gain { display: block; margin: 1px 0; }
+.res .plain { display: block; font-weight: 600; line-height: 1.3; margin: 2px 0; }
+.typical { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.typical b { display: block; font-size: 25px; font-weight: 700; font-stretch: 108%; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.typical span { display: block; font-size: 14px; color: var(--soft); }
+.best { margin-top: 18px; }
 .edit { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
 .sheet input { width: 100%; min-height: 48px; padding: 0 14px; background: var(--night); border: 1.5px solid var(--edge); border-radius: 12px; font-size: 16px; color-scheme: dark; }
 .sheet .edit .btn { width: auto; margin: 0; min-height: 48px; font-size: 15px; }
@@ -274,12 +280,57 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       drawLibrary();
     }
 
+    // ---------- how reposts did ----------
+    const resultOf = (r) => S.results && S.results.list[r.id + " " + r.at];
+    const plus = (v) => (v == null ? "Missing" : (v > 0 ? "+" : v < 0 ? "\u2212" : "") + Math.abs(v).toLocaleString("en-US"));
+    const many = (v, one) => plus(v) + " " + one + (Math.abs(v) === 1 ? "" : "s");
+    const middle = (list) => { const v = list.filter((x) => x != null).sort((a, b) => a - b), m = v.length >> 1; return !v.length ? null : v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2); };
+    const versus = (t, p) => `${t >= 0.95 && t < 1.05 ? "About the same as" : t.toFixed(1) + "x"} your typical ${p.type} repost`;
+    const finished = () => S.reposts.map((r) => ({ r, p: P[r.id], x: resultOf(r) })).filter(({ p, x }) => p && x && x.is === "done" && x.views != null);
+    const dayOf = (iso) => new Date(iso).toLocaleDateString("en-US", { timeZone: "America/Denver", weekday: "short", month: "short", day: "numeric" });
+    const waits = (x) => ({
+      starting: S.results.connected ? "Saving its starting numbers" : "Connect X below to measure it",
+      waiting: S.results.connected ? `Result due ${dayOf(x.due)}, ${clock(x.due)}` : "Connect X below to get its result",
+      nostart: "Not measured. Its starting numbers weren't saved.",
+      missed: "Not measured. X couldn't be reached in time.",
+      gone: "Not measured. X no longer shows this post.",
+    })[x.is];
+
     function drawResults() {
-      const rows = S.reposts.filter((r) => P[r.id]).reverse();
-      if (!rows.length) { $("results").innerHTML = '<p class="soft" style="margin-top:8px">Your reposts show up here after your first Done.</p>'; return; }
-      $("results").innerHTML = `<p class="soft small" style="margin-top:4px">Views and likes gained aren't measured yet.</p>
-        <ul class="res">${(view.results ? rows : rows.slice(0, 4)).map((r) => { const p = P[r.id]; return `<li><button data-do="post" data-id="${p.id}">${pic(p)}<span><span class="when">${say(r.day, { weekday: "short", month: "short", day: "numeric" })}, ${clock(r.at)}</span><span class="soft small">${kind(p)}</span></span></button></li>`; }).join("")}</ul>
-        ${rows.length > 4 ? `<button class="btn more" data-do="results">${view.results ? "Show fewer" : `Show all ${rows.length}`}</button>` : ""}`;
+      const rows = S.reposts.filter((r) => P[r.id]).reverse(), R = S.results;
+      if (!rows.length) { $("results").innerHTML = `<p class="soft" style="margin-top:8px">Your reposts show up here${R ? `, with the views and likes each one gained after ${R.days} days` : " after your first Done"}.</p>`; return; }
+      const done = finished(), of = (type) => done.filter(({ p }) => p.type === type), types = ["photo", "video"].filter((t) => of(t).length);
+      const typical = (list) => middle(list.map(({ x }) => x.views));
+      const short = R ? ["photo", "video"].filter((t) => of(t).length < R.needed) : [];
+      const intro = !R ? "" : `<p class="soft small" style="margin-top:4px">Views and likes gained in the ${R.days} days after each repost.</p>`
+        + (types.length ? `<div class="typical">${types.map((t) => `<div><span>Typical ${t} repost</span><b>${plus(typical(of(t)))}</b><span>views, from ${of(t).length} result${of(t).length === 1 ? "" : "s"}</span></div>`).join("")}</div>` : "")
+        + `<p class="soft small" style="margin-top:12px">${!short.length ? "Posts that do well when reposted move up your rankings, and weak ones move down." : `Results start changing your ${short.length === 2 ? "" : short[0] + " "}rankings after ${R.needed} ${short.length === 2 ? "of each type" : short[0] + " results"}.`}</p>`;
+      const row = (r) => {
+        const p = P[r.id], x = resultOf(r), ok = x && x.is === "done", t = ok && x.views != null && of(p.type).length >= R.needed && typical(of(p.type)) > 0 ? Math.max(x.views, 0) / typical(of(p.type)) : null;
+        return `<li><button data-do="post" data-id="${p.id}">${pic(p)}<span><span class="when">${say(r.day, { weekday: "short", month: "short", day: "numeric" })}, ${clock(r.at)}</span>${
+          ok ? `<span class="gain"><b>${many(x.views, "view")}</b></span><span class="soft small">${many(x.likes, "like")}${t == null ? "" : ". " + versus(t, p)}</span>`
+          : x ? `<span class="plain">${waits(x)}</span><span class="soft small">${kind(p)}</span>` : `<span class="soft small">${kind(p)}</span>`}</span></button></li>`;
+      };
+      // Finished ones come first, because several are always still being measured. Show all has every repost by date.
+      const open = rows.filter((r) => { const x = resultOf(r); return x && (x.is === "starting" || x.is === "waiting"); }), over = rows.filter((r) => !open.includes(r));
+      const shown = view.results ? rows : (over.length ? over : rows).slice(0, 4), next = open.at(-1);
+      const queued = !view.results && over.length && next ? `<p class="small" style="margin-top:16px">${open.length} still being measured. ${resultOf(next).is === "waiting" && R.connected ? `Next result ${dayOf(resultOf(next).due)}, ${clock(resultOf(next).due)}.` : ""}</p>` : "";
+      $("results").innerHTML = `${intro}${queued}<ul class="res">${shown.map(row).join("")}</ul>
+        ${view.results || rows.length > shown.length ? `<button class="btn more" data-do="results">${view.results ? "Show fewer" : `Show all ${rows.length}`}</button>` : ""}${compare(done, typical)}`;
+    }
+    // Which lists and tags do best, once there is enough to go on.
+    function compare(done, typical) {
+      if (done.length < 20) return "";
+      const groups = [...Object.entries(LIST).map(([k, name]) => [name + "s", done.filter(({ p }) => p.list === k)]), ...S.tags.map((t) => [t.name, done.filter(({ p }) => p.tags.includes(t.id))])]
+        .filter(([, list]) => list.length >= 3).map(([name, list]) => [name, typical(list), list.length]).sort((a, b) => b[1] - a[1]);
+      return groups.length < 2 ? "" : `<h3 class="best">What reposts best</h3><dl class="facts">${groups.map(([name, v, k]) => `<div><dt>${esc(name)}, ${k} results</dt><dd>${many(v, "view")}</dd></div>`).join("")}</dl>`;
+    }
+    // Every repost of one post, for its sheet.
+    function history(p) {
+      const own = S.reposts.filter((r) => r.id === p.id).reverse();
+      if (!S.results || !own.length) return "";
+      const moves = p.times == null ? "" : p.times >= 1.05 ? `Its last repost got ${versus(p.times, p)}, so it ranks higher.` : p.times < 0.95 ? `Its last repost got ${versus(p.times, p)}, so it ranks lower.` : "";
+      return `<dl class="facts">${own.map((r) => { const x = resultOf(r); return `<div><dt>Reposted ${md(r.day)}</dt><dd>${x.is === "done" ? `${many(x.views, "view")}, ${many(x.likes, "like")}` : waits(x)}${x.saved && x.startAt ? `<br><span class="soft small">Counted from ${dayOf(x.startAt)}, ${clock(x.startAt)}</span>` : ""}</dd></div>`; }).join("")}</dl>${moves ? `<p class="small" style="margin-bottom:12px">${moves}</p>` : ""}`;
     }
 
     function drawLibrary() {
@@ -324,7 +375,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         : p.blocked.includes("reposted recently") ? "Reposted in the last 60 days, so it isn't suggested."
         : p.freeFrom ? `Posted ${md(p.day)}. It can be suggested from ${md(p.freeFrom)}.`
         : p.why ? p.why + "." : "Not in either list.";
-      sheet(`${pic(p)}${warn(p)}<p class="why">${kind(p)}</p><p class="soft">${esc(status)}</p>${stats(p)}<p class="full">${esc(p.text)}</p>
+      sheet(`${pic(p)}${warn(p)}<p class="why">${kind(p)}</p><p class="soft">${esc(status)}</p>${stats(p)}${history(p)}<p class="full">${esc(p.text)}</p>
         <div class="chips">${S.tags.map((t) => (p.hints.includes(t.id) ? `<button class="hint" data-do="tag" data-id="${id}" data-t="${esc(t.id)}">Add ${esc(t.name)}?</button>` : `<button data-do="tag" data-id="${id}" data-t="${esc(t.id)}" aria-pressed="${p.tags.includes(t.id)}">${esc(t.name)}</button>`)).join("")}</div>
         ${now ? "" : `<button class="btn go" data-do="use" data-id="${id}">${S.today < S.day && !doneToday() ? "Make it the first pick" : "Make it today's pick"}</button>`}
         ${link(p)}
