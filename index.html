@@ -159,7 +159,7 @@ td:first-child { font-weight: 600; }
 <main id="page" hidden>
 <header class="top"><div class="wrap">
   <h1 class="who" id="who">@<span data-draw="account">—</span></h1>
-  <nav class="views" id="views" aria-label="View"><button type="button" data-view="followers">Followers</button><button type="button" data-view="reposts">Reposts</button><button type="button" data-view="clicks">Link clicks</button></nav>
+  <nav class="views" id="views" aria-label="View"><button type="button" data-view="followers">Followers</button><button type="button" data-view="reposts">Reposts</button><button type="button" data-view="clicks">Link clicks</button><button type="button" data-view="plan">Plan</button></nav>
   <div class="ranges" id="ranges" role="group" aria-label="Date range">
     <button type="button" data-days="7" aria-label="7 days">7D</button>
     <button type="button" data-days="30" aria-label="30 days">30D</button>
@@ -171,6 +171,7 @@ td:first-child { font-weight: 600; }
 </div></header>
 <div id="reposts" hidden><section class="part" id="reminders"></section></div>
 <div class="wrap" id="clicks" hidden></div>
+<div class="wrap" id="plan" hidden></div>
 <div class="wrap" id="followers">
   <p class="note" id="note" role="status" hidden></p>
   <div class="hero">
@@ -742,12 +743,15 @@ app.draw('rows', (el) => {
 <script src="reminders.js"></script>
 <script src="reposts.js"></script>
 <script src="clicks.js"></script>
+<script src="planner.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 // The server that keeps the reposts and sends the daily reminders. It checks the login too.
 const REPOSTS = "https://repost-picker.page-gate.workers.dev";
 // The server that holds the links page and counts its clicks.
 const LINKS = "https://links-page.page-gate.workers.dev";
+// The server that keeps the planner's posts and ideas and sends their reminders.
+const PLANNER = "https://planner.page-gate.workers.dev";
 const EMPTY = {log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []};
 let token = null, lastWidth = 0, working = false, again = false;
 const wait = (s) => s < 90 ? 'a minute' : s < 5400 ? Math.ceil(s / 60) + ' minutes' : Math.ceil(s / 3600) + ' hours';
@@ -790,6 +794,7 @@ function lock(msg) {
   loaded = false;
   reposts.clear();
   clicks.clear();
+  planner.clear();
   $('reminders').replaceChildren();
   if (window.SiteTabs) SiteTabs.clear();
   else document.cookie = 'tabs=; domain=alyxyeen.com; path=/; max-age=0; secure';
@@ -806,32 +811,38 @@ function remind() {
   Reminders.mount($('reminders'), {server: REPOSTS, token: () => token});
 }
 
-// These views share this page. The last one used opens next time, and a reminder always opens Reposts.
+// These views share this page. The last one used opens next time. A reposts reminder opens Reposts, a planner reminder opens Plan.
 const VIEW = 'dashboard-view';
 let view = 'followers', loaded = false;
-try { const last = localStorage.getItem(VIEW); if (last === 'reposts' || last === 'clicks') view = last; } catch {}
+try { const last = localStorage.getItem(VIEW); if (last === 'reposts' || last === 'clicks' || last === 'plan') view = last; } catch {}
+const planAddress = () => /^#plan(-|$)/.test(location.hash);
 if (location.hash === '#today') view = 'reposts';
+if (planAddress()) view = 'plan';
 const reposts = Reposts.mount($('reposts'), {server: REPOSTS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your picks.'); }});
 const clicks = Clicks.mount($('clicks'), {server: LINKS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your link clicks.'); }});
+const planner = Planner.mount($('plan'), {server: PLANNER, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your planner.'); }});
 function paint() {
   $('clicks').hidden = view !== 'clicks';
   $('reposts').hidden = view !== 'reposts';
+  $('plan').hidden = view !== 'plan';
   $('followers').hidden = $('ranges').hidden = $('who').hidden = view !== 'followers';
   for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === view);
 }
 function go(to) {
   if (to !== view) { view = to; paint(); scrollTo(0, 0); if (view === 'followers' && loaded) app.render(); }
+  // The planner's screens have their own addresses. Leaving it drops them.
+  if (view !== 'plan' && planAddress()) history.replaceState(null, '', location.pathname + location.search);
   try { localStorage.setItem(VIEW, view); } catch {}
   if (!token) return;
   // Reposts and Link clicks don't wait for the follower numbers, which can be slow.
-  if (view === 'reposts') { tabs(); remind(); reposts.load(); } else if (view === 'clicks') { tabs(); clicks.load(); } else sync();
+  if (view === 'reposts') { tabs(); remind(); reposts.load(); } else if (view === 'clicks') { tabs(); clicks.load(); } else if (view === 'plan') { tabs(); planner.load(); } else sync();
 }
 paint();
 $('views').onclick = (e) => { const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); };
 // Tapping a reminder opens the day's pick.
 function toToday() { go('reposts'); scrollTo(0, 0); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.open === 'today') toToday(); });
-addEventListener('hashchange', () => { if (location.hash === '#today') toToday(); });
+addEventListener('hashchange', () => { if (location.hash === '#today') toToday(); else if (planAddress()) go('plan'); });
 
 async function show() {
   if (view === 'reposts') {
@@ -843,6 +854,11 @@ async function show() {
     $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard';
     tabs();
     return clicks.load();
+  }
+  if (view === 'plan') {
+    $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard';
+    tabs();
+    return planner.load();
   }
   const r = await fetch(SERVER + '/dashboard', {headers: {Authorization: 'Bearer ' + token}});
   if (r.status === 401) { await Gate.signOut(); return lock('Sign in again to see the latest numbers.'); }

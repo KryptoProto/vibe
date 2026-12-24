@@ -567,7 +567,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     function clear() {
       asked++; forget(); clearTimeout(timer);
       sheet("");
-      for (const id of ["toast", "today", "strip", "results", "grid", "lists", "tag"]) $(id).innerHTML = "";
+      for (const id of ["toast", "today", ...TYPES.map((t) => "strip-" + t), "results", "grid", "lists", "tag"]) $(id).innerHTML = "";
       $("exact").textContent = "";
       $("all").hidden = true; $("load").hidden = false; $("load").textContent = "Loading…";
     }
