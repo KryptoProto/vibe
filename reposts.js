@@ -1,0 +1,446 @@
+// The Reposts view: today's pick, the next two weeks, past reposts and every post.
+// Reposts.mount(element, { server, token, signedOut }) sets it up. load() gets the latest, clear() forgets everything.
+// All posts and numbers come from the server after sign in. None are kept in this file or on the device.
+window.Reposts = (() => {
+  const CSS = `
+* { box-sizing: border-box; min-width: 0; }
+:host { display: block; font: 400 16px/1.45 var(--font-sans); color: var(--white); -webkit-tap-highlight-color: transparent; }
+[hidden] { display: none !important; }
+h1, h2, h3, p, ul, dl, dd { margin: 0; padding: 0; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; padding: 0; text-align: inherit; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid var(--white); outline-offset: 3px; border-radius: 6px; }
+main { max-width: 520px; margin: 0 auto; padding: 0 16px; }
+.soft { color: var(--soft); }
+.small { font-size: 14px; }
+
+svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+/* pictures */
+.pic { position: relative; display: block; overflow: hidden; background: var(--lift); }
+.pic .words { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; font-size: 14px; line-height: 1.25; color: var(--soft); text-align: center; }
+.pic .words svg { width: 30px; height: 30px; stroke-width: 1.4; }
+.pic .words em { font-style: normal; font-weight: 600; color: var(--white); }
+.len { position: absolute; right: 6px; bottom: 6px; background: rgba(10,12,17,.82); border-radius: 5px; padding: 1px 6px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--blue); margin-right: 6px; }
+.dot.gem { background: var(--pink); }
+
+/* today */
+#today .pic { margin: 0 -16px; height: clamp(270px, 47svh, 460px); }
+#today .pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,12,17,.5), transparent 28%, transparent 40%, rgba(10,12,17,.93)); }
+#today .pic .words { padding-bottom: 28px; font-size: 16px; }
+#today .pic .words svg { width: 52px; height: 52px; stroke-width: 1.1; }
+#today .pic .len { right: 16px; top: 16px; bottom: auto; z-index: 1; }
+.over { position: absolute; z-index: 1; left: 16px; right: 16px; }
+.over.a { top: 10px; } .over.b { bottom: 12px; }
+h1 { font-size: 46px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02em; line-height: 1; margin-left: -2px; }
+.why { font-size: 21px; font-weight: 650; line-height: 1.22; letter-spacing: -.01em; text-wrap: balance; margin-top: 3px; }
+.stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; padding: 12px 0 10px; }
+.stats b { display: block; font-size: 21px; font-weight: 700; font-stretch: 110%; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.stats span { font-size: 14px; color: var(--soft); }
+.cap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; color: var(--soft); overflow-wrap: anywhere; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 16px; border-radius: 99px; font-weight: 700; font-size: 17px; text-decoration: none; text-align: center; border: 1.5px solid var(--edge); }
+.btn.go { background: var(--blue); color: #0a0c11; border-color: var(--blue); }
+.acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.links { display: flex; justify-content: space-between; }
+.link { min-height: 46px; color: var(--soft); font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 5px; }
+.warn { margin-top: 12px; padding: 12px 14px; background: var(--pink); color: #0a0c11; border-radius: 12px; font-weight: 550; font-size: 15px; }
+.warn a { font-weight: 700; }
+
+.done { padding: 14px 0 0; }
+.done .row { display: grid; grid-template-columns: 96px 1fr; gap: 16px; margin-top: 18px; align-items: center; }
+.done .row .pic { margin: 0 !important; height: 120px !important; border-radius: 12px; }
+.done .row .pic::after, .done .row .len { display: none !important; }
+#today .done .pic .words { padding: 8px; }
+.done h3 { font-size: 21px; font-weight: 650; line-height: 1.25; margin-bottom: 4px; }
+
+/* sections */
+section { margin-top: 48px; }
+#today { margin-top: 0; }
+h2 { font-size: 25px; font-weight: 700; font-stretch: 108%; letter-spacing: -.025em; line-height: 1.2; }
+.strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; margin: 14px -16px 0; padding: 0 16px 4px; scrollbar-width: none; }
+.strip::-webkit-scrollbar { display: none; }
+.strip button { flex: none; width: 124px; scroll-snap-align: start; }
+.strip .pic { height: 155px; border-radius: 12px; }
+.strip b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+.strip small { display: block; font-size: 14px; color: var(--soft); margin-top: 6px; }
+
+.res { margin-top: 22px; }
+.res li { list-style: none; border-top: 1px solid var(--rule); }
+.res li > button { width: 100%; display: grid; grid-template-columns: 72px 1fr; gap: 14px; align-items: center; padding: 12px 0; }
+.res .pic { height: 88px; border-radius: 10px; }
+.res .len { display: none; }
+.res .line { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 15px; }
+.res b { font-size: 19px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+.pills { display: flex; gap: 6px; overflow-x: auto; margin: 14px -16px 0; padding: 0 16px; scrollbar-width: none; }
+.pills button { flex: none; min-height: 44px; padding: 0 15px; border-radius: 99px; color: var(--soft); font-weight: 550; font-size: 15px; background: var(--lift); }
+.pills button[aria-pressed=true] { background: var(--pink); color: #0a0c11; font-weight: 650; }
+.sel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--night); border: 1.5px solid var(--edge); border-radius: 99px; font-size: 16px; }
+.grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 14px -16px 0; }
+.grid button { display: block; }
+.grid .pic { aspect-ratio: 4/5; }
+.grid .num { padding: 5px 4px 10px 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.grid .num span { display: block; font-weight: 400; color: var(--soft); font-size: 13px; }
+.more { width: 100%; margin-top: 8px; }
+.none { padding: 28px 16px; text-align: center; color: var(--soft); grid-column: 1/-1; }
+.foot { margin: 48px 0 40px; padding-top: 18px; border-top: 1px solid var(--rule); }
+.foot .btn { margin: 14px 0 22px; }
+
+/* sheet */
+.shade { position: fixed; inset: 0; z-index: 20; background: rgba(4,5,8,.72); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 520px; max-height: 90svh; overflow-y: auto; overscroll-behavior: contain; background: var(--lift); border-radius: 22px 22px 0 0; padding: 8px 16px calc(20px + env(safe-area-inset-bottom)); }
+.sheet .bar { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-weight: 650; }
+.sheet .x { width: 44px; height: 44px; display: grid; place-items: center; margin-right: -10px; }
+.sheet .pic { height: 24svh; border-radius: 14px; background: var(--rule); }
+.sheet .why { font-size: 19px; margin: 14px 0 0; }
+.sheet .full { font-size: 15px; color: var(--soft); white-space: pre-line; overflow-wrap: anywhere; }
+.sheet .btn { width: 100%; margin-top: 10px; }
+.sheet .acts .btn { margin: 0; font-size: 16px; font-weight: 600; }
+.sheet .btn:disabled { opacity: .4; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.chips button { min-height: 44px; padding: 0 14px; border-radius: 99px; border: 1.5px solid var(--edge); font-size: 15px; font-weight: 550; }
+.chips button[aria-pressed=true] { background: var(--white); color: #0a0c11; border-color: var(--white); }
+.chips .hint { border-style: dashed; border-color: var(--pink); color: var(--pink); }
+.toast { position: fixed; z-index: 30; left: 50%; top: 6px; transform: translateX(-50%); width: min(488px, calc(100% - 32px)); display: flex; align-items: center; justify-content: space-between; gap: 14px; background: var(--white); color: #0a0c11; border-radius: 14px; padding: 6px 16px; min-height: 52px; font-weight: 550; font-size: 15px; }
+.toast button { font-weight: 700; min-height: 44px; text-decoration: underline; text-underline-offset: 3px; }
+
+.pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+.sheet .pic img { object-fit: contain; object-position: center; }
+.gone { opacity: .55; pointer-events: none; }
+.load { padding: 64px 0; text-align: center; color: var(--soft); }
+.load .btn { margin: 18px auto 0; width: 200px; }
+.res .when { display: block; font-weight: 600; }
+.edit { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 10px; }
+.sheet input { width: 100%; min-height: 48px; padding: 0 14px; background: var(--night); border: 1.5px solid var(--edge); border-radius: 12px; font-size: 16px; color-scheme: dark; }
+.sheet .edit .btn { width: auto; margin: 0; min-height: 48px; font-size: 15px; }
+.sheet label { display: block; margin-top: 12px; font-size: 15px; }
+.sheet label input { margin-top: 5px; }
+.facts { margin-top: 12px; }
+.facts div { display: flex; justify-content: space-between; gap: 16px; padding: 9px 0; border-top: 1px solid var(--rule); font-size: 15px; }
+.facts dt { color: var(--soft); } .facts dd { text-align: right; overflow-wrap: anywhere; }
+.err { margin-top: 12px; color: var(--pink); font-size: 15px; }
+#sheet:empty ~ #toast .toast { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
+::slotted(section) { margin-top: 48px !important; }`;
+  const LIST = { provenHits: "Proven hit", hiddenGems: "Hidden gem" };
+  const ICON = {
+    photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3.5 17l5-4.5 3.5 3 3.5-3.5 5 5"/></svg>',
+    video: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><path d="M10 9l5 3-5 3z"/></svg>',
+  };
+  const COLUMNS = { id: "Post ID", link: "Link", date: "Date", text: "Text", views: "Views", likes: "Likes", replies: "Replies", reposts: "Reposts", quotes: "Quotes", bookmarks: "Bookmarks", mediaViews: "Media views" };
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
+  const n = (v) => (v == null ? "Missing" : v.toLocaleString("en-US"));
+  const short = (v) => (v == null ? "Missing" : v >= 10000 ? Math.round(v / 1000) + "K" : v >= 1000 ? (v / 1000).toFixed(1) + "K" : String(v));
+  const pct = (v) => (v == null ? "Missing" : (v * 100).toFixed(1) + "%");
+  const add = (day, k) => new Date(Date.parse(day) + k * 864e5).toISOString().slice(0, 10);
+  const say = (day, o) => new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", ...o });
+  const md = (day) => say(day, { month: "short", day: "numeric" });
+  const long = (day) => say(day, { weekday: "long", month: "long", day: "numeric" });
+  const clock = (at) => new Date(at).toLocaleTimeString("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" });
+  const hour = (t) => { const [h, m] = t.split(":").map(Number); return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); };
+  const https = (u) => (/^https:\/\//.test(u || "") ? esc(u) : "");
+  const smaller = (u) => (/^https:\/\/pbs\.twimg\.com\/[^?]+$/.test(u) ? u + "?name=small" : u);
+
+  function mount(host, { server, token, signedOut }) {
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>${CSS}</style><main><div class="load" id="load" role="status">Loading…</div><div id="all" hidden>
+      <section id="today"></section>
+      <section><h2>Next up</h2><p class="soft small" id="nextsay"></p><div class="strip" id="strip"></div></section>
+      <section><h2>Results</h2><div id="results"></div></section>
+      <section id="library"><h2>Library</h2>
+        <div class="pills" id="lists"></div>
+        <div class="sel">
+          <select id="type" aria-label="Type"><option value="">All types</option><option value="photo">Photos</option><option value="video">Videos</option></select>
+          <select id="tag" aria-label="Tag"></select>
+          <select id="sort" aria-label="Sort by"><option value="best">Best first</option><option value="new">Newest</option><option value="views">Most views</option><option value="rate">Best engagement</option><option value="likes">Most likes</option></select>
+        </div>
+        <div class="grid" id="grid"></div>
+        <button class="btn more" id="more" data-do="more"></button>
+        <button class="link" data-do="tags">Edit tags</button>
+      </section>
+      <slot></slot>
+      <div class="foot">
+        <h2>Numbers</h2>
+        <p class="soft" id="exact"></p>
+        <button class="btn" data-do="import">Import a new export</button>
+        <input type="file" id="file" accept=".csv,text/csv" hidden>
+        <p class="soft small">Engagement is likes, replies, and double the reposts, quotes and bookmarks, divided by views.</p>
+        <button class="link" data-do="backup">Download a backup</button>
+      </div></div></main><div id="sheet"></div><div id="toast" role="status"></div>`;
+    const $ = (id) => root.getElementById(id);
+    let S = null, P = {}, view, opened, picked, open, from, timer, busy = false, asked = 0;
+    const forget = () => { S = null; P = {}; view = { list: "provenHits", all: false, results: false }; opened = null; picked = null; open = null; };
+    forget();
+
+    async function call(path, body) {
+      const login = token();
+      const r = await fetch(server + path, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + login }, body: JSON.stringify(body || {}) });
+      if (token() !== login) throw new Error("changed");
+      if (r.status === 401) { signedOut(); throw new Error("changed"); }
+      if (!r.ok) throw new Error("server " + r.status);
+      return r.json();
+    }
+    function take(s) { S = s; P = Object.fromEntries(s.posts.map((p) => [p.id, p])); draw(); }
+
+    // ---------- pieces ----------
+    const len = (p) => {
+      if (p.type !== "video") return p.count > 1 ? `<span class="len">${p.count} photos</span>` : "";
+      if (p.ms == null) return "";
+      const s = Math.round(p.ms / 1000);
+      return `<span class="len">${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}</span>`;
+    };
+    // The words sit behind the picture, and show if it can't load.
+    const inside = (p, now) => `<span class="words">${ICON[p.type]}<em>${p.type === "video" ? "Video" : "Photo"}</em></span>${https(p.thumb) ? `<img src="${https(smaller(p.thumb))}" alt="" referrerpolicy="no-referrer" decoding="async"${now ? "" : ' loading="lazy"'}>` : ""}${len(p)}`;
+    const pic = (p) => `<span class="pic">${inside(p)}</span>`;
+    const kind = (p) => (p.list ? `<span class="dot ${p.list === "hiddenGems" ? "gem" : ""}"></span>${LIST[p.list]}` : p.type === "video" ? "Video" : "Photo");
+    const stats = (p) => `<div class="stats"><div><b>${n(p.views)}</b><span>Views</span></div><div><b>${n(p.likes)}</b><span>Likes</span></div><div><b>${n(p.reposts)}</b><span>Reposts</span></div><div><b>${pct(p.rate)}</b><span>Engagement</span></div></div>`;
+    const lastRepost = (id) => S.reposts.findLast((r) => r.id === id);
+    const warn = (p) => { const r = lastRepost(p.id); return r ? `<p class="warn">You reposted this on ${md(r.day)}. Undo that repost on X first, or the new one won't go through.</p>` : ""; };
+    const why = (p) => esc(p.why || "Your own choice");
+    const link = (p, cls = "", extra = "") => `<a class="btn ${cls}" href="${https(p.url)}" target="_blank" rel="noopener" ${extra}>Open on X</a>`;
+    const first = () => S.queue[0] && P[S.queue[0].id];
+    const doneToday = () => S.reposts.findLast((r) => r.day === S.today);
+    const isToday = () => S.day === S.today;
+    const tomorrow = (day) => day === add(S.today, 1);
+
+    // ---------- sections ----------
+    function draw() {
+      const p = first(), done = doneToday(), hero = p && (isToday() || !done);
+      if (hero) {
+        const live = isToday();
+        $("today").innerHTML = `<div class="pic">${inside(p, true)}
+            <div class="over a"><h1>${live ? "Today" : tomorrow(S.day) ? "Tomorrow" : "Up first"}</h1><p>${long(S.day)}${S.time ? " at " + hour(S.time) : ""}</p></div>
+            <div class="over b"><p class="small">${kind(p)}</p><p class="why">${why(p)}</p></div></div>
+          ${warn(p)}${stats(p)}<p class="cap">${esc(p.text)}</p>
+          <div class="acts">${link(p, opened === p.id ? "" : "go", 'data-do="open"')}${live ? `<button class="btn ${opened === p.id ? "go" : ""}" data-do="done">Done</button>` : '<button class="btn" data-do="swap" data-i="0">Swap</button>'}</div>
+          <div class="links">${live ? '<button class="link" data-do="skip">Skip for now</button>' : "<span></span>"}<button class="link" data-do="never" data-id="${p.id}">Never repost</button></div>`;
+      } else if (done && P[done.id]) {
+        $("today").innerHTML = `<div class="done"><h1>Done</h1><div class="row">${pic(P[done.id])}<div><h3>Reposted at ${clock(done.at)}</h3><p class="soft">Saved to your history. It won't be suggested again for 60 days.</p></div></div>
+          <div class="links"><button class="link" data-do="undone" data-id="${done.id}">I didn't repost it</button></div>
+          ${p ? `<p class="soft">Tomorrow: ${why(p)}.</p>` : ""}</div>`;
+      } else {
+        const next = S.queue.findIndex(Boolean);
+        $("today").innerHTML = `<h1>Today</h1><p class="soft" style="margin-top:12px">Nothing to suggest today. ${next > 0 ? `The next pick is ${long(add(S.day, next))}. ` : ""}You can still choose any post from the library.</p>`;
+      }
+      const days = S.queue.map((q, i) => ({ q, i })).filter(({ q, i }) => q && (i || !hero));
+      $("strip").innerHTML = days.map(({ q, i }) => { const x = P[q.id], day = add(S.day, i); return `<button data-do="day" data-i="${i}"><b>${tomorrow(day) ? "Tomorrow" : say(day, { weekday: "short", day: "numeric" })}</b>${pic(x)}<small>${kind(x)}<br>${short(x.views)} views</small></button>`; }).join("");
+      $("nextsay").textContent = days.length ? "Tap a day to swap or move it." : "No more posts can be suggested in the next two weeks.";
+      $("exact").textContent = S.exactFrom ? `Exact from your X export for posts since ${say(S.exactFrom, { month: "long", day: "numeric" })}. Older posts use X's API numbers.` : "These are X's API numbers. Import an export for exact ones.";
+      drawResults();
+      const keep = $("tag").value;
+      $("tag").innerHTML = '<option value="">All tags</option>' + S.tags.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("");
+      $("tag").value = S.tags.some((t) => t.id === keep) ? keep : "";
+      drawLibrary();
+    }
+
+    function drawResults() {
+      const rows = S.reposts.filter((r) => P[r.id]).reverse();
+      if (!rows.length) { $("results").innerHTML = '<p class="soft" style="margin-top:8px">Your reposts show up here after your first Done.</p>'; return; }
+      $("results").innerHTML = `<p class="soft small" style="margin-top:4px">Views and likes gained aren't measured yet.</p>
+        <ul class="res">${(view.results ? rows : rows.slice(0, 4)).map((r) => { const p = P[r.id]; return `<li><button data-do="post" data-id="${p.id}">${pic(p)}<span><span class="when">${say(r.day, { weekday: "short", month: "short", day: "numeric" })}, ${clock(r.at)}</span><span class="soft small">${kind(p)}</span></span></button></li>`; }).join("")}</ul>
+        ${rows.length > 4 ? `<button class="btn more" data-do="results">${view.results ? "Show fewer" : `Show all ${rows.length}`}</button>` : ""}`;
+    }
+
+    function drawLibrary() {
+      const count = (l) => S.posts.filter((p) => !l || p.list === l).length;
+      $("lists").innerHTML = [["provenHits", "Proven hits"], ["hiddenGems", "Hidden gems"], ["", "All posts"]].map(([k, t]) => `<button data-do="list" data-k="${k}" aria-pressed="${view.list === k}">${t} ${count(k)}</button>`).join("");
+      const type = $("type").value, tag = $("tag").value, sort = $("sort").value;
+      const by = { new: (p) => Date.parse(p.at), views: (p) => p.views ?? -1, rate: (p) => p.rate ?? -1, likes: (p) => p.likes ?? -1, best: (p) => p.best }[sort];
+      const found = S.posts.filter((p) => (!view.list || p.list === view.list) && (!type || p.type === type) && (!tag || p.tags.includes(tag))).sort((a, b) => by(b) - by(a));
+      $("grid").innerHTML = (view.all ? found : found.slice(0, 9)).map((p) => `<button data-do="post" data-id="${p.id}">${pic(p)}<div class="num">${sort === "likes" ? short(p.likes) + " likes" : sort === "rate" ? pct(p.rate) : short(p.views) + " views"}<span>${p.never ? "Never repost" : lastRepost(p.id) ? "Reposted" : md(p.day)}</span></div></button>`).join("") || '<p class="none">No posts match. Try another tag or type.</p>';
+      $("more").hidden = found.length <= 9;
+      $("more").textContent = view.all ? "Show fewer" : `Show all ${found.length}`;
+    }
+
+    // ---------- sheets ----------
+    function sheet(html, title) {
+      const was = !!$("sheet").firstChild, y = was ? $("sheet").querySelector(".sheet").scrollTop : 0;
+      const same = was && $("sheet").querySelector(".sheet").getAttribute("aria-label") === title;
+      if (!was && html) from = root.activeElement;
+      $("sheet").innerHTML = html ? `<div class="shade" data-do="close"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="bar"><span>${esc(title)}</span><button class="x" data-do="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>${html}</div></div>` : "";
+      document.documentElement.style.overflow = html ? "hidden" : "";
+      if (html) { $("sheet").querySelector(".x").focus({ preventScroll: true }); if (same) $("sheet").querySelector(".sheet").scrollTop = y; }
+      else { open = null; if (from && from.isConnected) from.focus({ preventScroll: true }); from = null; }
+    }
+    function daySheet(id) {
+      const i = S.queue.findIndex((q) => q && q.id === id);
+      if (i < 0) return sheet("");
+      open = () => daySheet(id);
+      const p = P[id], day = add(S.day, i);
+      const earlier = i === 1 && isToday() ? "Move to today" : "A day earlier";
+      sheet(`${pic(p)}${warn(p)}<p class="why">${why(p)}</p>${stats(p)}
+        <button class="btn go" data-do="swap" data-i="${i}">Swap for the next best</button>
+        <div class="acts"><button class="btn" data-do="move" data-id="${id}" data-by="-1" ${i ? "" : "disabled"}>${earlier}</button><button class="btn" data-do="move" data-id="${id}" data-by="1" ${i >= S.queue.length - 1 ? "disabled" : ""}>A day later</button></div>
+        <div class="links"><button class="link" data-do="post" data-id="${id}">Post and tags</button><button class="link" data-do="never" data-id="${id}">Never repost</button></div>`, long(day));
+    }
+    function postSheet(id) {
+      const p = P[id];
+      if (!p) return sheet("");
+      open = () => postSheet(id);
+      const now = isToday() && S.queue[0] && S.queue[0].id === id;
+      const status = p.never ? "You chose never to repost this."
+        : p.blocked.includes("dated") ? "Tagged Dated, so it isn't suggested."
+        : p.blocked.includes("reposted recently") ? "Reposted in the last 60 days, so it isn't suggested."
+        : p.freeFrom ? `Posted ${md(p.day)}. It can be suggested from ${md(p.freeFrom)}.`
+        : p.why ? p.why + "." : "Not in either list.";
+      sheet(`${pic(p)}${warn(p)}<p class="why">${kind(p)}</p><p class="soft">${esc(status)}</p>${stats(p)}<p class="full">${esc(p.text)}</p>
+        <div class="chips">${S.tags.map((t) => (p.hints.includes(t.id) ? `<button class="hint" data-do="tag" data-id="${id}" data-t="${esc(t.id)}">Add ${esc(t.name)}?</button>` : `<button data-do="tag" data-id="${id}" data-t="${esc(t.id)}" aria-pressed="${p.tags.includes(t.id)}">${esc(t.name)}</button>`)).join("")}</div>
+        ${now ? "" : `<button class="btn go" data-do="use" data-id="${id}">${S.today < S.day && !doneToday() ? "Make it the first pick" : "Make it today's pick"}</button>`}
+        ${link(p)}
+        <div class="links"><button class="link" data-do="never" data-id="${id}">${p.never ? "Allow reposting again" : "Never repost"}</button><span class="link" style="text-decoration:none;display:flex;align-items:center">${md(p.day)}, ${p.label === "Exact" ? "exact numbers" : "API numbers"}</span></div>`, p.type === "video" ? "Video" : "Photo");
+    }
+    function tagSheet(error = "") {
+      open = () => tagSheet();
+      sheet(`${S.tags.map((t) => `<div class="edit"><input value="${esc(t.name)}" maxlength="24" aria-label="Tag name" data-t="${esc(t.id)}">${t.id === "dated" ? "<span></span>" : `<button class="btn" data-do="removeTag" data-t="${esc(t.id)}">Remove</button>`}</div>`).join("")}
+        <div class="edit"><input id="newtag" maxlength="24" placeholder="New tag" aria-label="New tag"><button class="btn go" data-do="addTag">Add</button></div>
+        ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+        <p class="soft small" style="margin-top:14px">Edit a name to rename it. Posts tagged Dated are never suggested, so that tag can't be removed.</p>`, "Tags");
+    }
+    function importSheet(r, error) {
+      open = null;
+      if (!r) return sheet(`<p class="soft">Download your post analytics from X, then choose the CSV file. Posts it covers get exact numbers. Your tags and repost history stay as they are.</p>${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}<button class="btn go" data-do="file">Choose file</button>`, "Import a new export");
+      const cols = Object.entries(r.matched).filter(([k]) => k !== "text" && k !== "date" && k !== "mediaViews" && k !== "link");
+      sheet(`<p>${n(r.found)} of the ${n(r.rows)} posts in this file are in your library.</p>
+        <p class="soft small">The rest are replies, posts without a photo or video, or posts made after your library was last filled.</p>
+        <dl class="facts">${r.range ? `<div><dt>Dates</dt><dd>${md(r.range.from)} to ${md(r.range.to)}, ${r.range.to.slice(0, 4)}</dd></div>` : ""}${cols.map(([k, v]) => `<div><dt>${COLUMNS[k]}</dt><dd>${v ? "from “" + esc(v) + "”" : "Not in the file"}</dd></div>`).join("")}</dl>
+        ${r.problemCount ? `<p class="err">${esc(r.problems.slice(0, 5).join(" "))}${r.problemCount > 5 ? ` And ${r.problemCount - 5} more.` : ""}</p>` : ""}
+        ${r.range ? "" : '<p style="margin-top:14px">The file name doesn\'t show which dates it covers. Add the dates you chose on X.</p><label>First day<input type="date" id="from"></label><label>Last day<input type="date" id="to"></label>'}
+        ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+        <button class="btn go" data-do="save" ${r.found ? "" : "disabled"}>Use these numbers</button>`, "Check the export");
+    }
+    function toast(text, undo) {
+      clearTimeout(timer);
+      $("toast").innerHTML = `<div class="toast"><span>${esc(text)}</span>${undo ? `<button data-do="undo" data-rev="${undo}">Undo</button>` : ""}</div>`;
+      timer = setTimeout(() => { $("toast").innerHTML = ""; }, 7000);
+    }
+    const top0 = () => scrollTo({ top: 0, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+
+    // ---------- changes ----------
+    async function work(job) {
+      if (busy) return null;
+      busy = true;
+      for (const id of ["all", "sheet"]) $(id).classList.add("gone");
+      try { return await job(); } catch (e) {
+        if (e.message !== "changed") { console.error(e); toast("That didn't save. Check your connection and try again."); }
+        return null;
+      } finally { busy = false; for (const id of ["all", "sheet"]) $(id).classList.remove("gone"); }
+    }
+    // Sends one change and shows what the server saved. Gives back null if nothing changed.
+    const change = (what, more) => work(async () => {
+      asked++;
+      const s = await call("/act", { do: what, ...more });
+      take(s);
+      if (s.stale) { if (open) open(); toast("This page was out of date, so nothing changed. Try again."); return null; }
+      return s;
+    });
+
+    const act = {
+      open: () => { opened = S.queue[0].id; setTimeout(() => S && draw(), 300); },
+      done: async () => { const s = await change("done", { id: S.queue[0].id }); if (s) top0(); },
+      undone: async (b) => { opened = null; await change("undone", { id: b.dataset.id }); },
+      skip: async () => { const s = await change("skip", { id: S.queue[0].id }); if (s) s.same ? toast("There's nothing else to suggest right now.") : toast("Skipped for now.", s.rev); },
+      never: async (b) => {
+        const id = b.dataset.id, off = P[id].never, s = await change("never", { id, on: !off });
+        if (!s) return;
+        if (off) return postSheet(id);
+        sheet(""); toast("Won't be suggested again.", s.rev);
+      },
+      day: (b) => daySheet(S.queue[+b.dataset.i].id),
+      swap: async (b) => {
+        const i = +b.dataset.i, inSheet = !!open, s = await change("swap", { id: S.queue[i].id });
+        if (!s) return;
+        if (inSheet) s.queue[i] ? daySheet(s.queue[i].id) : sheet("");
+        s.same ? toast("There's nothing else to swap in right now.") : toast("Swapped.", s.rev);
+      },
+      move: async (b) => {
+        const id = b.dataset.id, s = await change("move", { id, by: +b.dataset.by });
+        if (!s) return;
+        if (s.queue[0] && s.queue[0].id === id && isToday()) { sheet(""); top0(); } else daySheet(id);
+      },
+      post: (b) => postSheet(b.dataset.id),
+      use: async (b) => { const s = await change("use", { id: b.dataset.id }); if (s) { sheet(""); top0(); toast(isToday() ? "It's today's pick. The rest moved back a day." : "It's the first pick. The rest moved back a day.", s.rev); } },
+      tag: async (b) => { const { id, t } = b.dataset; if (await change("tag", { id, tag: t, on: !P[id].tags.includes(t) })) postSheet(id); },
+      tags: () => tagSheet(),
+      addTag: async () => { const s = await change("addTag", { name: $("newtag").value }); if (s) tagSheet(s.error); },
+      removeTag: async (b) => { const s = await change("removeTag", { tag: b.dataset.t }); if (s) { tagSheet(s.error); if (!s.error) toast("Tag removed.", s.rev); } },
+      list: (b) => { view.list = b.dataset.k; view.all = false; drawLibrary(); },
+      more: () => { view.all = !view.all; drawLibrary(); if (!view.all) $("library").scrollIntoView(); },
+      results: () => { view.results = !view.results; drawResults(); },
+      import: () => importSheet(),
+      file: () => $("file").click(),
+      save: () => work(async () => {
+        const days = $("from") ? { from: $("from").value, to: $("to").value } : {};
+        if ($("from") && !(days.from && days.to)) return importSheet(picked.read, "Add both dates.");
+        asked++;
+        const r = await call("/import", { ...picked.file, ...days, save: true });
+        if (r.error) return importSheet(picked.read, r.error);
+        picked = null; sheet(""); take(r.state); toast(`Saved. ${r.found} ${r.found === 1 ? "post is" : "posts are"} covered by this export.`);
+      }),
+      backup: () => work(async () => {
+        const url = URL.createObjectURL(new Blob([JSON.stringify(await call("/backup"), null, 2)], { type: "application/json" }));
+        Object.assign(document.createElement("a"), { href: url, download: `reposts-backup-${S.today}.json` }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 6e4);
+      }),
+      undo: async (b) => { $("toast").innerHTML = ""; const s = await change("undo", { rev: +b.dataset.rev }); if (s) sheet(""); },
+      close: () => sheet(""),
+      retry: () => load(),
+    };
+    root.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-do]");
+      if (!b || busy || (b.classList.contains("shade") && e.target !== b)) return;
+      act[b.dataset.do](b);
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("sheet").firstChild && !busy) sheet(""); });
+    // A picture that can't load is tried once at its full address, then left out.
+    root.addEventListener("error", (e) => {
+      const i = e.target;
+      if (i.tagName !== "IMG") return;
+      if (i.src.endsWith("?name=small")) i.src = i.src.slice(0, -11); else i.remove();
+    }, true);
+    root.addEventListener("change", async (e) => {
+      const el = e.target;
+      if (["type", "tag", "sort"].includes(el.id)) { view.all = false; drawLibrary(); }
+      else if (el.id === "file" && el.files[0]) {
+        const f = el.files[0];
+        await work(async () => {
+          if (f.size > 3e6) return importSheet(null, "That file is too big to be a post export.");
+          const file = { name: f.name, text: await f.text() }, r = await call("/import", file);
+          if (r.error) return importSheet(null, r.error);
+          picked = { file, read: r }; importSheet(r);
+        });
+        el.value = "";
+      } else if (el.dataset.t && el.tagName === "INPUT") {
+        const s = await change("renameTag", { tag: el.dataset.t, name: el.value });
+        if (s) { tagSheet(s.error); if (!s.error) toast("Renamed.", s.rev); }
+      }
+    });
+
+    async function load() {
+      const mine = ++asked;
+      if (!S) $("load").textContent = "Loading…";
+      try {
+        const s = await call("/state");
+        // A change made while this was on its way is newer, so it wins.
+        if (mine !== asked) return;
+        take(s);
+        $("load").hidden = true; $("all").hidden = false;
+      } catch (e) {
+        if (e.message === "changed" || mine !== asked) return;
+        console.error(e);
+        if (S) toast("The latest picks didn't load. Check your connection.");
+        else $("load").innerHTML = 'Your picks didn\'t load. Check your connection.<button class="btn" data-do="retry">Try again</button>';
+      }
+    }
+    function clear() {
+      asked++; forget(); clearTimeout(timer);
+      sheet("");
+      for (const id of ["toast", "today", "strip", "results", "grid", "lists", "tag"]) $(id).innerHTML = "";
+      $("exact").textContent = "";
+      $("all").hidden = true; $("load").hidden = false; $("load").textContent = "Loading…";
+    }
+    return { load, clear };
+  }
+  return { mount };
+})();
