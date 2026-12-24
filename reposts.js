@@ -293,6 +293,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       waiting: S.results.connected ? `Result due ${dayOf(x.due)}, ${clock(x.due)}` : "Connect X below to get its result",
       nostart: "Not measured. Its starting numbers weren't saved.",
       missed: "Not measured. X couldn't be reached in time.",
+      limit: `Not measured. Only the first ${S.results.limit} reposts are.`,
       gone: "Not measured. X no longer shows this post.",
     })[x.is];
 
