@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a0c11">
+<meta name="site-version" content="2026-12-24.1">
+<script>window.SITE_UPDATE = { files: ["reminders.js", "reposts.js", "clicks.js", "planner.js", "manifest.webmanifest"] };</script>
 <title>Loading…</title>
 <meta name="apple-mobile-web-app-title" content="Dashboard">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -821,6 +823,8 @@ if (planAddress()) view = 'plan';
 const reposts = Reposts.mount($('reposts'), {server: REPOSTS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your picks.'); }});
 const clicks = Clicks.mount($('clicks'), {server: LINKS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your link clicks.'); }});
 const planner = Planner.mount($('plan'), {server: PLANNER, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your planner.'); }});
+// The site menu's update check runs this just before it reloads the page.
+window.beforeUpdate = () => planner.keep();
 function paint() {
   $('clicks').hidden = view !== 'clicks';
   $('reposts').hidden = view !== 'reposts';

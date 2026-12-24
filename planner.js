@@ -1,5 +1,6 @@
 // The Plan view: the content planner. Plans each week's posts, keeps ideas, and sends a reminder when it's time to post.
-// Planner.mount(element, { server, token, signedOut }) sets it up. load() draws the screen the address asks for, clear() forgets everything.
+// Planner.mount(element, { server, token, signedOut }) sets it up. load() draws the screen the address asks for, clear() forgets everything,
+// keep() holds unsaved writing through a reload.
 // Its screens use addresses that start with #plan, so the back button works inside it.
 window.Planner = (() => {
   "use strict";
@@ -249,9 +250,22 @@ window.Planner = (() => {
         put(h("div.page", null, h("p", { role: "status" }, why(e)), h("button.b", { onclick: () => (e.message === "gone" ? go("today") : e.message === "signin" ? signedOut() : show()) }, e.message === "gone" ? "Go to this week" : "Try again")));
       }
     }
-    let screen = "";
-    function put(el, which) {
+    // Unsaved writing that a reload for an update should bring back. Each screen says what it has, if anything.
+    const HELD = "plan-unsaved";
+    let screen = "", unsaved = null, drawnAt = "", held = null;
+    try {
+      const left = JSON.parse(sessionStorage.getItem(HELD));
+      sessionStorage.removeItem(HELD);
+      if (left && Date.now() - left.when < 120000) held = left;
+    } catch {}
+    async function keep() {
+      const what = unsaved && drawnAt === route() ? await unsaved() : null;
+      if (what) sessionStorage.setItem(HELD, JSON.stringify({ at: drawnAt, when: Date.now(), what }));
+    }
+    const takeHeld = () => { const left = held; held = null; return left && left.at === route() ? left.what : null; };
+    function put(el, which, writing) {
       host.replaceChildren(el);
+      unsaved = writing || null; drawnAt = route();
       if (which !== screen || !which) scrollTo(0, 0);
       screen = which || "";
     }
@@ -311,7 +325,7 @@ window.Planner = (() => {
               posts.map((p) => [card(p), p.id === state.sel ? details(p) : null]), free.map(slotCard),
               posts.length + free.length ? null : h("p.none", null, "Nothing planned"));
           })),
-          h("aside.side", null, state.sel ? details(view.find((p) => p.id === state.sel)) : null, ideas(days, today)))), "week");
+          h("aside.side", null, state.sel ? details(view.find((p) => p.id === state.sel)) : null, ideas(days, today)))), "week", () => host.querySelector("[aria-label='New idea']").value);
     }
 
     function reminderText(p) {
@@ -331,7 +345,7 @@ window.Planner = (() => {
 
     function ideas(days, today) {
       const free = [3, 1, 5, 6, 0, 2, 4].map((i) => days[i]).filter((d) => !past(d, "18:00"));
-      const field = h("input", { placeholder: "New idea", "aria-label": "New idea", maxLength: 120, enterKeyHint: "done", autocomplete: "off" });
+      const field = h("input", { value: takeHeld() || "", placeholder: "New idea", "aria-label": "New idea", maxLength: 120, enterKeyHint: "done", autocomplete: "off" });
       const set = (d) => { state.ideas = d.ideas; week(); };
       return h("section", null, h("h2", null, "Ideas"),
         state.ideas.map((x) => h("div.row", null, h("span", null, x.title),
@@ -376,8 +390,10 @@ window.Planner = (() => {
     }
 
     function form(post) {
+      const kept = takeHeld();
+      if (kept) post = kept;
       const p = { ...post, on: [...post.on], photos: [...post.photos] }, posted = p.status === "posted";
-      let dirty = false, sending = 0;
+      let dirty = !!kept, sending = 0;
       const touch = () => { dirty = true; };
       const input = (key, props) => h("input", { id: "f-" + key, value: p[key], oninput: (e) => { p[key] = e.target.value; touch(); hints(); }, ...props });
       const caption = h("textarea", { id: "f-caption", value: p.caption, rows: 5, maxLength: 5000, oninput: (e) => { p.caption = e.target.value; touch(); hints(); } });
@@ -447,7 +463,10 @@ window.Planner = (() => {
         h("div.f", null, h("label", { htmlFor: "f-drive" }, "Full-size photos in Google Drive"), input("drive", { type: "url", inputMode: "url", maxLength: 500, placeholder: "Paste the link", autocomplete: "off" }), driveHint),
         h("div.f", null, h("label", { htmlFor: "f-note" }, "Note to self"), note),
         h("div.end", null, h("button.b.full.big", { onclick: finish(posted ? "posted" : "ready") }, posted ? "Save" : "Set reminder"),
-          p.fresh ? null : h("button.link", { onclick: async (e) => { const b = e.currentTarget; if (await ask("Delete this post?", "Its caption and photos here are deleted too. Google Drive isn't touched.", "Delete", "Keep")) run(b, async () => { await call("/delete", { id: p.id }); if (p.slot) await call("/skip", { slot: p.slot }); state.week = null; go("week=" + (state.from || p.date)); toast("Post deleted."); }); } }, "Delete post"))), "form");
+          p.fresh ? null : h("button.link", { onclick: async (e) => { const b = e.currentTarget; if (await ask("Delete this post?", "Its caption and photos here are deleted too. Google Drive isn't touched.", "Delete", "Keep")) run(b, async () => { await call("/delete", { id: p.id }); if (p.slot) await call("/skip", { slot: p.slot }); state.week = null; go("week=" + (state.from || p.date)); toast("Post deleted."); }); } }, "Delete post"))), "form", async () => {
+        while (sending) await new Promise((ok) => setTimeout(ok, 200));
+        return dirty ? p : null;
+      });
     }
 
     // ---------- time to post ----------
@@ -530,8 +549,9 @@ window.Planner = (() => {
       const say = h("p", { role: "status", style: "color:var(--soft)" }, said || "");
       const next = w.posts.find((p) => p.status !== "posted" && !past(p.date, p.time)) || w.posts[0];
       const act = (work) => (e) => run(e.currentTarget, async () => { say.textContent = "One moment…"; try { const t = await work(); settings(w, t); } catch (x) { say.textContent = why(x); } });
-      const usual = w.usual.map((s) => ({ ...s, on: [...s.on] }));
-      const list = h("div.f"), saveUsual = h("button.b.hot", { hidden: true, onclick: (e) => run(e.currentTarget, async () => {
+      const kept = takeHeld();
+      const usual = (kept || w.usual).map((s) => ({ ...s, on: [...s.on] }));
+      const list = h("div.f"), saveUsual = h("button.b.hot", { hidden: !kept, onclick: (e) => run(e.currentTarget, async () => {
         if (usual.some((s) => !s.title.trim() || !s.time)) return toast("Give each one a title and time.");
         const d = await call("/settings", { usual }); state.week = null; settings({ ...w, usual: d.usual }); toast("Your usual week is saved.");
       }) }, "Save usual week");
@@ -559,7 +579,7 @@ window.Planner = (() => {
           h("select", { id: "s-lead", onchange: (e) => { const v = +e.target.value; run(e.target, async () => { const d = await call("/settings", { lead: v }); state.lead = w.lead = d.lead; state.week = null; toast("Saved."); }); } },
             [0, 5, 10, 15, 30].map((m) => h("option", { value: m, selected: m === w.lead }, m ? m + " minutes before" : "At the exact time")))),
         h("section.set", null, h("h2", null, "Your usual week"), h("p.hint", null, "These are offered in each new week. Posts you've already added don't change."), list,
-          h("button.b", { onclick: () => { usual.push({ dow: 0, time: "08:00", title: "", on: ["X"] }); touch(); draw(); } }, "Add another"), saveUsual)), "settings");
+          h("button.b", { onclick: () => { usual.push({ dow: 0, time: "08:00", title: "", on: ["X"] }); touch(); draw(); } }, "Add another"), saveUsual)), "settings", () => (saveUsual.hidden ? null : usual));
     }
 
 
@@ -589,7 +609,7 @@ window.Planner = (() => {
       toastBox.hidden = true;
       host.replaceChildren();
     }
-    return { load, clear };
+    return { load, clear, keep };
   }
   return { mount };
 })();
