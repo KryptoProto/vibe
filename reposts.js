@@ -1,4 +1,4 @@
-// The Reposts view: today's pick, the next two weeks, past reposts and every post.
+// The Reposts view: today's photo and video, the next two weeks, past reposts and every post.
 // Reposts.mount(element, { server, token, signedOut }) sets it up. load() gets the latest, clear() forgets everything.
 // All posts and numbers come from the server after sign in. None are kept in this file or on the device.
 window.Reposts = (() => {
@@ -27,7 +27,10 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .dot.gem { background: var(--pink); }
 
 /* today */
-#today .pic { margin: 0 -16px; height: clamp(270px, 47svh, 460px); }
+#today .pic { margin: 0 -16px; height: clamp(230px, 38svh, 380px); }
+#today header { padding: 12px 0 14px; }
+.pick + .pick { margin-top: 36px; }
+.pick h2 { font-size: 27px; font-weight: 750; }
 #today .pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10,12,17,.5), transparent 28%, transparent 40%, rgba(10,12,17,.93)); }
 #today .pic .words { padding-bottom: 28px; font-size: 16px; }
 #today .pic .words svg { width: 52px; height: 52px; stroke-width: 1.1; }
@@ -35,7 +38,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .over { position: absolute; z-index: 1; left: 16px; right: 16px; }
 .over.a { top: 10px; } .over.b { bottom: 12px; }
 h1 { font-size: 46px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02em; line-height: 1; margin-left: -2px; }
-.at { min-height: 44px; margin: -10px 0 -10px -6px; padding: 0 6px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.at { min-height: 44px; margin: -8px 0 -8px -6px; padding: 0 6px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .why { font-size: 21px; font-weight: 650; line-height: 1.22; letter-spacing: -.01em; text-wrap: balance; margin-top: 3px; }
 .stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; padding: 12px 0 10px; }
 .stats b { display: block; font-size: 21px; font-weight: 700; font-stretch: 110%; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -53,8 +56,7 @@ h1 { font-size: 46px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02
 .auto button { flex: none; min-height: 44px; font-weight: 650; text-decoration: underline; text-underline-offset: 4px; }
 #auto .btn { margin-top: 14px; width: 100%; }
 
-.done { padding: 14px 0 0; }
-.done .row { display: grid; grid-template-columns: 96px 1fr; gap: 16px; margin-top: 18px; align-items: center; }
+.done .row { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; }
 .done .row .pic { margin: 0 !important; height: 120px !important; border-radius: 12px; }
 .done .row .pic::after, .done .row .len { display: none !important; }
 #today .done .pic .words { padding: 8px; }
@@ -63,8 +65,9 @@ h1 { font-size: 46px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02
 /* sections */
 section { margin-top: 48px; }
 #today { margin-top: 0; }
+.strip-name { margin-top: 20px; font-size: 17px; font-weight: 650; }
 h2 { font-size: 25px; font-weight: 700; font-stretch: 108%; letter-spacing: -.025em; line-height: 1.2; }
-.strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; margin: 14px -16px 0; padding: 0 16px 4px; scrollbar-width: none; }
+.strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; margin: 10px -16px 0; padding: 0 16px 4px; scrollbar-width: none; }
 .strip::-webkit-scrollbar { display: none; }
 .strip button { flex: none; width: 124px; scroll-snap-align: start; }
 .strip .pic { height: 155px; border-radius: 12px; }
@@ -129,6 +132,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
 .err { margin-top: 12px; color: var(--pink); font-size: 15px; }
 #sheet:empty ~ #toast .toast { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
 ::slotted(section) { margin-top: 48px !important; }`;
+  const TYPES = ["photo", "video"], NAME = { photo: "Photo", video: "Video" };
   const LIST = { provenHits: "Proven hit", hiddenGems: "Hidden gem" };
   const ICON = {
     photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3.5 17l5-4.5 3.5 3 3.5-3.5 5 5"/></svg>',
@@ -145,6 +149,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
   const long = (day) => say(day, { weekday: "long", month: "long", day: "numeric" });
   const clock = (at) => new Date(at).toLocaleTimeString("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" });
   const hour = (t) => { const [h, m] = t.split(":").map(Number); return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); };
+  const half = (t) => String((+t.slice(0, 2) + 12) % 24).padStart(2, "0") + t.slice(2);
   const https = (u) => (/^https:\/\//.test(u || "") ? esc(u) : "");
   const smaller = (u) => (/^https:\/\/pbs\.twimg\.com\/[^?]+$/.test(u) ? u + "?name=small" : u);
 
@@ -152,7 +157,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style><main><div class="load" id="load" role="status">Loading…</div><div id="all" hidden>
       <section id="today"></section>
-      <section><h2>Next up</h2><p class="soft small" id="nextsay"></p><div class="strip" id="strip"></div><button class="link" id="attime" data-do="time"></button></section>
+      <section><h2>Next up</h2><p class="soft small" id="nextsay"></p>${TYPES.map((t) => `<h3 class="strip-name" id="name-${t}"></h3><div class="strip" id="strip-${t}"></div>`).join("")}<button class="link" data-do="time">Change the times</button></section>
       <section id="auto" hidden></section>
       <section><h2>Results</h2><div id="results"></div></section>
       <section id="library"><h2>Library</h2>
@@ -204,67 +209,54 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     const stats = (p) => `<div class="stats"><div><b>${n(p.views)}</b><span>Views</span></div><div><b>${n(p.likes)}</b><span>Likes</span></div><div><b>${n(p.reposts)}</b><span>Reposts</span></div><div><b>${pct(p.rate)}</b><span>Engagement</span></div></div>`;
     const lastRepost = (id) => S.reposts.findLast((r) => r.id === id);
     const warn = (p) => { const r = lastRepost(p.id); return r ? `<p class="warn">You reposted this on ${md(r.day)}. Undo that repost on X first, or the new one won't go through.</p>` : ""; };
-    const why = (p) => esc(p.why || "Your own choice");
+    const why = (p) => esc(p.why || (S.queues[p.type].items.some((x) => x && x.own && x.id === p.id) ? "Your own choice" : `One of your next best ${p.type}s`));
     const link = (p, cls = "", extra = "") => `<a class="btn ${cls}" href="${https(p.url)}" target="_blank" rel="noopener" ${extra}>Open on X</a>`;
-    const first = () => S.queue[0] && P[S.queue[0].id];
-    const doneToday = () => S.reposts.findLast((r) => r.day === S.today);
-    const isToday = () => S.day === S.today;
+    const typeOf = (id) => P[id].type;
+    const first = (t) => S.queues[t].items[0] && P[S.queues[t].items[0].id];
+    const doneToday = (t) => S.reposts.findLast((r) => r.day === S.today && P[r.id] && typeOf(r.id) === t);
+    const isToday = (t) => S.queues[t].day === S.today;
     const tomorrow = (day) => day === add(S.today, 1);
 
     // ---------- automatic reposts ----------
     const TROUBLE = {
-      signin: "X ended the sign-in, so automatic reposts are off. Connect X again below.",
-      credits: "Today's repost didn't go out because your X credits ran out. Add some at console.x.com, or repost it yourself.",
-      already: "Today's repost didn't go out because you've already reposted this post. Undo that on X, then repost it yourself.",
-      refused: "X turned down today's repost. Check the post on X, or repost it yourself.",
-      busy: "X didn't answer after three tries. Check whether today's repost went out before doing it yourself.",
+      credits: "This repost didn't go out because your X credits ran out. Add some at console.x.com, or repost it yourself.",
+      already: "This repost didn't go out because you've already reposted this post. Undo that on X, then repost it yourself.",
+      refused: "X turned down this repost. Check the post on X, or repost it yourself.",
+      busy: "X didn't answer after three tries. Check whether this repost went out before doing it yourself.",
     };
-    // The line under today's pick.
-    function autoLine() {
-      const a = S.auto;
-      if (!a) return "";
+    // The line under one of today's picks.
+    function autoLine(t) {
+      const a = S.auto.picks[t];
       if (a.problem) return `<p class="warn">${TROUBLE[a.problem] || TROUBLE.refused}</p>`;
-      if (a.today === "set") return `<div class="auto"><span>Goes out by itself at ${hour(S.time)}</span><button data-do="autoSkip">Not today</button></div>`;
-      if (a.today === "skipped") return '<div class="auto"><span>Won\'t go out by itself today</span><button data-do="autoSkip">Undo</button></div>';
+      if (a.today === "set") return `<div class="auto"><span>Goes out by itself at ${hour(S.times[t])}</span><button data-do="autoSkip" data-q="${t}">Not today</button></div>`;
+      if (a.today === "over") return `<div class="auto"><span>Goes out by itself tomorrow at ${hour(S.times[t])}</span></div>`;
+      if (a.today === "skipped") return `<div class="auto"><span>Won't go out by itself today</span><button data-do="autoSkip" data-q="${t}">Undo</button></div>`;
       return "";
     }
     function drawAuto() {
       const a = S.auto;
-      $("auto").hidden = !a;
-      if (!a) return;
+      $("auto").hidden = false;
       const off = '<div class="links"><button class="link" data-do="disconnect">Disconnect X</button></div>';
-      $("auto").innerHTML = "<h2>Automatic reposts</h2>" + (
+      $("auto").innerHTML = "<h2>Automatic reposts</h2>" + (a.ended ? '<p class="warn">X ended the sign-in, so automatic reposts are off. Connect X again.</p>' : "") + (
         !a.ready ? '<p class="soft">Not set up yet. The server still needs the keys from your X app.</p>'
-        : !a.handle ? '<p class="soft">Your daily pick can go out by itself. Connect X first, then turn it on.</p><button class="btn" data-do="connect">Connect X</button>'
-        : a.on ? `<p class="soft">On for @${esc(a.handle)}. Your pick goes out at ${hour(S.time)} every day.</p><button class="btn" data-do="autoOff">Turn off</button>${off}`
+        : !a.handle ? '<p class="soft">Your daily photo and video can go out by themselves. Connect X first, then turn it on.</p><button class="btn" data-do="connect">Connect X</button>'
+        : a.on ? `<p class="soft">On for @${esc(a.handle)}. ${times()}, every day.</p><button class="btn" data-do="autoOff">Turn off</button>${off}`
         : `<p class="soft">Off. X is connected as @${esc(a.handle)}.</p><button class="btn" data-do="autoAsk">Turn on</button>${off}`);
     }
+    const byTime = () => [...TYPES].sort((a, b) => S.times[a].localeCompare(S.times[b]));
+    const times = () => byTime().map((t, i) => `${i ? t : NAME[t]} at ${hour(S.times[t])}`).join(", ");
     const auto = (path, body) => work(async () => { asked++; S.auto = (await call(path, body)).auto; draw(); return S.auto; });
 
     // ---------- sections ----------
     function draw() {
-      const p = first(), done = doneToday(), hero = p && (isToday() || !done);
-      if (hero) {
-        const live = isToday();
-        $("today").innerHTML = `<div class="pic">${inside(p, true)}
-            <div class="over a"><h1>${live ? "Today" : tomorrow(S.day) ? "Tomorrow" : "Up first"}</h1><p>${long(S.day)}${S.time ? ` at <button class="at" data-do="time" aria-label="Change the repost time, now ${hour(S.time)}">${hour(S.time)}</button>` : ""}</p></div>
-            <div class="over b"><p class="small">${kind(p)}</p><p class="why">${why(p)}</p></div></div>
-          ${S.auto && S.auto.on ? "" : warn(p)}${live ? autoLine() : ""}${stats(p)}<p class="cap">${esc(p.text)}</p>
-          <div class="acts">${link(p, opened === p.id ? "" : "go", 'data-do="open"')}${live ? `<button class="btn ${opened === p.id ? "go" : ""}" data-do="done">Done</button>` : '<button class="btn" data-do="swap" data-i="0">Swap</button>'}</div>
-          <div class="links">${live ? '<button class="link" data-do="skip">Skip for now</button>' : "<span></span>"}<button class="link" data-do="never" data-id="${p.id}">Never repost</button></div>`;
-      } else if (done && P[done.id]) {
-        $("today").innerHTML = `<div class="done"><h1>Done</h1><div class="row">${pic(P[done.id])}<div><h3>Reposted at ${clock(done.at)}</h3><p class="soft">Saved to your history. It won't be suggested again for 60 days.</p></div></div>
-          <div class="links"><button class="link" data-do="undone" data-id="${done.id}">I didn't repost it</button></div>
-          ${p ? `<p class="soft">Tomorrow: ${why(p)}.</p>` : ""}</div>`;
-      } else {
-        const next = S.queue.findIndex(Boolean);
-        $("today").innerHTML = `<h1>Today</h1><p class="soft" style="margin-top:12px">Nothing to suggest today. ${next > 0 ? `The next pick is ${long(add(S.day, next))}. ` : ""}You can still choose any post from the library.</p>`;
+      const waits = (t) => (first(t) && isToday(t) ? 0 : 1);
+      $("today").innerHTML = `<header><h1>Today</h1><p>${long(S.today)}</p></header>` + byTime().sort((a, b) => waits(a) - waits(b)).map((t) => `<div class="pick">${drawPick(t)}</div>`).join("");
+      for (const t of TYPES) {
+        const { day: start, items } = S.queues[t], days = items.map((q, i) => ({ q, i })).filter(({ q, i }) => q && (i || !isToday(t)));
+        $("name-" + t).textContent = days.length ? `${NAME[t]}s at ${hour(S.times[t])}` : `No more ${t}s can be suggested in the next two weeks`;
+        $("strip-" + t).innerHTML = days.map(({ q, i }) => { const x = P[q.id], day = add(start, i); return `<button data-do="day" data-q="${t}" data-i="${i}"><b>${tomorrow(day) ? "Tomorrow" : say(day, { weekday: "short", day: "numeric" })}</b>${pic(x)}<small>${kind(x)}<br>${short(x.views)} views</small></button>`; }).join("");
       }
-      const days = S.queue.map((q, i) => ({ q, i })).filter(({ q, i }) => q && (i || !hero));
-      $("strip").innerHTML = days.map(({ q, i }) => { const x = P[q.id], day = add(S.day, i); return `<button data-do="day" data-i="${i}"><b>${tomorrow(day) ? "Tomorrow" : say(day, { weekday: "short", day: "numeric" })}</b>${pic(x)}<small>${kind(x)}<br>${short(x.views)} views</small></button>`; }).join("");
-      $("nextsay").textContent = days.length ? "Tap a day to swap or move it." : "No more posts can be suggested in the next two weeks.";
-      $("attime").hidden = !S.time;
-      $("attime").textContent = S.time ? `Repost time: ${hour(S.time)}. Change it` : "";
+      $("nextsay").textContent = "Tap a day to swap or move it.";
       $("exact").textContent = S.exactFrom ? `Exact from your X export for posts since ${say(S.exactFrom, { month: "long", day: "numeric" })}. Older posts use X's API numbers.` : "These are X's API numbers. Import an export for exact ones.";
       drawAuto();
       drawResults();
@@ -274,9 +266,23 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       drawLibrary();
     }
 
+    function drawPick(t) {
+      const p = first(t), done = doneToday(t);
+      if (p && isToday(t)) return `<div class="pic">${inside(p, true)}
+          <div class="over a"><h2>${NAME[t]}</h2><p>at <button class="at" data-do="time" aria-label="Change the times. ${NAME[t]} is now at ${hour(S.times[t])}">${hour(S.times[t])}</button></p></div>
+          <div class="over b"><p class="small">${kind(p)}</p><p class="why">${why(p)}</p></div></div>
+        ${S.auto.on ? "" : warn(p)}${autoLine(t)}${stats(p)}<p class="cap">${esc(p.text)}</p>
+        <div class="acts">${link(p, opened === p.id ? "" : "go", `data-do="open" data-id="${p.id}"`)}<button class="btn ${opened === p.id ? "go" : ""}" data-do="done" data-id="${p.id}">Done</button></div>
+        <div class="links"><button class="link" data-do="skip" data-id="${p.id}">Skip for now</button><button class="link" data-do="never" data-id="${p.id}">Never repost</button></div>`;
+      if (done) return `<div class="done"><div class="row">${pic(P[done.id])}<div><h3>${NAME[t]} reposted at ${clock(done.at)}</h3><p class="soft">It can come back in ${S.rest} days.</p></div></div>
+        <div class="links"><button class="link" data-do="undone" data-id="${done.id}">I didn't repost it</button></div></div>`;
+      const { day, items } = S.queues[t], next = items.findIndex(Boolean);
+      return `<h2>${NAME[t]}</h2><p class="soft" style="margin-top:6px">Nothing to suggest today. ${next >= 0 ? `The next one is ${long(add(day, next))}. ` : ""}You can still choose any ${t} from the library.</p>`;
+    }
+
     function drawResults() {
       const rows = S.reposts.filter((r) => P[r.id]).reverse();
-      if (!rows.length) { $("results").innerHTML = '<p class="soft" style="margin-top:8px">Your reposts show up here after your first Done.</p>'; return; }
+      if (!rows.length) { $("results").innerHTML = '<p class="soft" style="margin-top:8px">Your reposts show up here after your first one.</p>'; return; }
       $("results").innerHTML = `<p class="soft small" style="margin-top:4px">Views and likes gained aren't measured yet.</p>
         <ul class="res">${(view.results ? rows : rows.slice(0, 4)).map((r) => { const p = P[r.id]; return `<li><button data-do="post" data-id="${p.id}">${pic(p)}<span><span class="when">${say(r.day, { weekday: "short", month: "short", day: "numeric" })}, ${clock(r.at)}</span><span class="soft small">${kind(p)}</span></span></button></li>`; }).join("")}</ul>
         ${rows.length > 4 ? `<button class="btn more" data-do="results">${view.results ? "Show fewer" : `Show all ${rows.length}`}</button>` : ""}`;
@@ -304,43 +310,44 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       else { open = null; if (from && from.isConnected) from.focus({ preventScroll: true }); from = null; }
     }
     function daySheet(id) {
-      const i = S.queue.findIndex((q) => q && q.id === id);
+      const t = typeOf(id), { day: start, items } = S.queues[t], i = items.findIndex((q) => q && q.id === id);
       if (i < 0) return sheet("");
       open = () => daySheet(id);
-      const p = P[id], day = add(S.day, i);
-      const earlier = i === 1 && isToday() ? "Move to today" : "A day earlier";
+      const p = P[id], day = add(start, i);
+      const earlier = i === 1 && isToday(t) ? "Move to today" : "A day earlier";
       sheet(`${pic(p)}${warn(p)}<p class="why">${why(p)}</p>${stats(p)}
-        <button class="btn go" data-do="swap" data-i="${i}">Swap for the next best</button>
-        <div class="acts"><button class="btn" data-do="move" data-id="${id}" data-by="-1" ${i ? "" : "disabled"}>${earlier}</button><button class="btn" data-do="move" data-id="${id}" data-by="1" ${i >= S.queue.length - 1 ? "disabled" : ""}>A day later</button></div>
-        <div class="links"><button class="link" data-do="post" data-id="${id}">Post and tags</button><button class="link" data-do="never" data-id="${id}">Never repost</button></div>`, long(day));
+        <button class="btn go" data-do="swap" data-id="${id}" data-i="${i}">Swap for the next best</button>
+        <div class="acts"><button class="btn" data-do="move" data-id="${id}" data-by="-1" ${i ? "" : "disabled"}>${earlier}</button><button class="btn" data-do="move" data-id="${id}" data-by="1" ${i >= items.length - 1 ? "disabled" : ""}>A day later</button></div>
+        <div class="links"><button class="link" data-do="post" data-id="${id}">Post and tags</button><button class="link" data-do="never" data-id="${id}">Never repost</button></div>`, `${NAME[t]}, ${long(day)}`);
     }
     function postSheet(id) {
       const p = P[id];
       if (!p) return sheet("");
       open = () => postSheet(id);
-      const now = isToday() && S.queue[0] && S.queue[0].id === id;
+      const t = p.type, now = isToday(t) && first(t) === p;
       const status = p.never ? "You chose never to repost this."
         : p.blocked.includes("dated") ? "Tagged Dated, so it isn't suggested."
-        : p.blocked.includes("reposted recently") ? "Reposted in the last 60 days, so it isn't suggested."
+        : p.blocked.includes("reposted recently") ? "Reposted in the last " + S.rest + " days, so it isn't suggested."
         : p.freeFrom ? `Posted ${md(p.day)}. It can be suggested from ${md(p.freeFrom)}.`
         : p.why ? p.why + "." : "Not in either list.";
       sheet(`${pic(p)}${warn(p)}<p class="why">${kind(p)}</p><p class="soft">${esc(status)}</p>${stats(p)}<p class="full">${esc(p.text)}</p>
         <div class="chips">${S.tags.map((t) => (p.hints.includes(t.id) ? `<button class="hint" data-do="tag" data-id="${id}" data-t="${esc(t.id)}">Add ${esc(t.name)}?</button>` : `<button data-do="tag" data-id="${id}" data-t="${esc(t.id)}" aria-pressed="${p.tags.includes(t.id)}">${esc(t.name)}</button>`)).join("")}</div>
-        ${now ? "" : `<button class="btn go" data-do="use" data-id="${id}">${S.today < S.day && !doneToday() ? "Make it the first pick" : "Make it today's pick"}</button>`}
+        ${now ? "" : `<button class="btn go" data-do="use" data-id="${id}">${"Make it today's " + t}</button>`}
         ${link(p)}
         <div class="links"><button class="link" data-do="never" data-id="${id}">${p.never ? "Allow reposting again" : "Never repost"}</button><span class="link" style="text-decoration:none;display:flex;align-items:center">${md(p.day)}, ${p.label === "Exact" ? "exact numbers" : "API numbers"}</span></div>`, p.type === "video" ? "Video" : "Photo");
     }
-    function timeSheet(error = "", value = S.time) {
+    let moved = "photo"; // the time that was changed last. The other follows it
+    function timeSheet(error = "") {
       open = () => timeSheet();
-      sheet(`<p class="soft">Your pick shows this time every day, and your reminder comes then if it's on.</p>
-        <label>Denver time<input type="time" id="time" value="${esc(value)}" required></label>
+      sheet(`<p class="soft">Change either one. The other stays 12 hours apart. Reminders and automatic reposts use these times.</p>
+        ${byTime().map((t) => `<label>${NAME[t]}, Denver time<input type="time" id="time-${t}" data-time="${t}" value="${esc(S.times[t])}" required></label>`).join("")}
         ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
-        <button class="btn go" data-do="saveTime">Save</button>`, "Repost time");
+        <button class="btn go" data-do="saveTime">Save</button>`, "Repost times");
     }
     function autoSheet() {
       open = () => autoSheet();
-      sheet(`<p>Your pick goes out on X at ${hour(S.time)} every day until you turn this off.</p>
-        <dl class="facts"><div><dt>Before each one</dt><dd>An alert an hour ahead, if reminders are on</dd></div><div><dt>To stop one</dt><dd>Tap Not today, or Skip for another pick</dd></div><div><dt>Cost</dt><dd>About 2¢ each, from your X credits</dd></div><div><dt>Repeats</dt><dd>The older repost is undone first, for 1¢ more</dd></div></dl>
+      sheet(`<p>Two reposts go out on X every day until you turn this off. ${times()}.</p>
+        <dl class="facts"><div><dt>Before each one</dt><dd>An alert an hour ahead, if reminders are on</dd></div><div><dt>To stop one</dt><dd>Tap Not today, or Skip for another one</dd></div><div><dt>Cost</dt><dd>About 1.5¢ each, from your X credits</dd></div><div><dt>Repeats</dt><dd>After ${S.rest} days. The older repost is undone first, for 1¢ more</dd></div></dl>
         <button class="btn go" data-do="autoOn">Turn on</button>`, "Automatic reposts");
     }
     function connectSheet(url) {
@@ -395,44 +402,43 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     });
 
     const act = {
-      open: () => { opened = S.queue[0].id; setTimeout(() => S && draw(), 300); },
-      done: async () => { const s = await change("done", { id: S.queue[0].id }); if (s) top0(); },
+      open: (b) => { opened = b.dataset.id; setTimeout(() => S && draw(), 300); },
+      done: async (b) => { const s = await change("done", { id: b.dataset.id }); if (s) top0(); },
       undone: async (b) => { opened = null; await change("undone", { id: b.dataset.id }); },
-      skip: async () => { const s = await change("skip", { id: S.queue[0].id }); if (s) s.same ? toast("There's nothing else to suggest right now.") : toast(s.auto && s.auto.today === "set" ? `Skipped. This one goes out at ${hour(s.time)}.` : "Skipped for now.", s.rev); },
+      skip: async (b) => { const { id } = b.dataset, t = typeOf(id), s = await change("skip", { id }); if (s) s.same ? toast("There's nothing else to suggest right now.") : toast(s.auto.picks[t].today === "set" ? `Skipped. This one goes out at ${hour(s.times[t])}.` : "Skipped for now.", s.rev); },
       never: async (b) => {
         const id = b.dataset.id, off = P[id].never, s = await change("never", { id, on: !off });
         if (!s) return;
         if (off) return postSheet(id);
         sheet(""); toast("Won't be suggested again.", s.rev);
       },
-      day: (b) => daySheet(S.queue[+b.dataset.i].id),
+      day: (b) => daySheet(S.queues[b.dataset.q].items[+b.dataset.i].id),
       swap: async (b) => {
-        const i = +b.dataset.i, inSheet = !!open, s = await change("swap", { id: S.queue[i].id });
+        const { id } = b.dataset, t = typeOf(id), s = await change("swap", { id }), next = s && s.queues[t].items[+b.dataset.i];
         if (!s) return;
-        if (inSheet) s.queue[i] ? daySheet(s.queue[i].id) : sheet("");
+        next ? daySheet(next.id) : sheet("");
         s.same ? toast("There's nothing else to swap in right now.") : toast("Swapped.", s.rev);
       },
       move: async (b) => {
         const id = b.dataset.id, s = await change("move", { id, by: +b.dataset.by });
         if (!s) return;
-        if (s.queue[0] && s.queue[0].id === id && isToday()) { sheet(""); top0(); } else daySheet(id);
+        if (first(typeOf(id)) === P[id] && isToday(typeOf(id))) { sheet(""); top0(); } else daySheet(id);
       },
       post: (b) => postSheet(b.dataset.id),
-      use: async (b) => { const s = await change("use", { id: b.dataset.id }); if (s) { sheet(""); top0(); toast(isToday() ? "It's today's pick. The rest moved back a day." : "It's the first pick. The rest moved back a day.", s.rev); } },
+      use: async (b) => { const s = await change("use", { id: b.dataset.id }); if (s) { sheet(""); top0(); toast(`It's today's ${typeOf(b.dataset.id)}. The rest moved back a day.`, s.rev); } },
       tag: async (b) => { const { id, t } = b.dataset; if (await change("tag", { id, tag: t, on: !P[id].tags.includes(t) })) postSheet(id); },
       time: () => timeSheet(),
       saveTime: () => work(async () => {
-        const time = $("time").value;
+        const time = $("time-" + moved).value;
         if (!time) return timeSheet("Choose a time first.");
         asked++;
-        const saved = (await call("/reminders", { time })).time;
-        sheet("");
-        dispatchEvent(new CustomEvent("repost-time", { detail: saved }));
-        toast(`Saved. Your repost time is ${hour(saved)}.`);
+        Object.assign(S, await call("/times", { type: moved, time }));
+        sheet(""); draw();
+        toast(`Saved. ${times()}.`);
       }),
-      autoSkip: async () => { const skip = S.auto.today !== "skipped", a = await auto("/auto", { skip }); if (a) toast(skip ? "Today's pick stays here for tomorrow." : `It goes out at ${hour(S.time)}.`); },
+      autoSkip: async (b) => { const t = b.dataset.q, skip = S.auto.picks[t].today !== "skipped", a = await auto("/auto", { type: t, skip }); if (a) toast(skip ? `Today's ${t} stays here for tomorrow.` : `It goes out at ${hour(S.times[t])}.`); },
       autoAsk: () => autoSheet(),
-      autoOn: async () => { const a = await auto("/auto", { on: true }); if (a) { sheet(""); toast(a.today === "set" ? `On. Today's pick goes out at ${hour(S.time)}.` : `On. The next one goes out at ${hour(S.time)}.`); } },
+      autoOn: async () => { const a = await auto("/auto", { on: true }); if (a) { sheet(""); const t = byTime().find((x) => a.picks[x].today === "set") || byTime()[0]; toast(`On. Next is a ${t} at ${hour(S.times[t])}.`); } },
       autoOff: async () => { if (await auto("/auto", { on: false })) toast("Automatic reposts are off."); },
       connect: async () => { const r = await work(() => call("/x/connect")); if (r) connectSheet(r.url); },
       leave: () => setTimeout(() => sheet(""), 300),
@@ -468,8 +474,12 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       act[b.dataset.do](b);
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("sheet").firstChild && !busy) sheet(""); });
-    // The Reminders panel can change the time too, so both follow this event.
-    addEventListener("repost-time", (e) => { if (S) { S.time = e.detail; draw(); if (S.auto) load(); } });
+    root.addEventListener("input", (e) => {
+      const t = e.target.dataset.time;
+      if (!t || !e.target.value) return;
+      moved = t;
+      for (const o of TYPES) if (o !== t) $("time-" + o).value = half(e.target.value);
+    });
     // A picture that can't load is tried once at its full address, then left out.
     root.addEventListener("error", (e) => {
       const i = e.target;
