@@ -135,11 +135,12 @@ td:first-child { font-weight: 600; }
   .gate { padding: 18px; }
   /* the views take the name's place, next to the site menu button */
   .who { display: none; } .plain { min-height: 44px; }
-  site-tabs:not([hidden]) ~ #page .views { margin-left: 48px; }
+  /* three views need a row of their own, under the menu button and actions */
+  .acts { margin-left: auto; } .views { order: 2; width: 100%; gap: 6px 22px; }
 }
-@media (max-width: 1240px) { site-tabs:not([hidden]) ~ #page .who[hidden] + .views { margin-left: 48px; } }
+@media (min-width: 621px) and (max-width: 1240px) { site-tabs:not([hidden]) ~ #page .who[hidden] + .views { margin-left: 48px; } }
 @media (max-width: 380px) {
-  .views { gap: 12px; } .views button, .acts .plain { font-size: 14px; } .acts { gap: 12px; } .top .wrap { column-gap: 10px; }
+  .views { gap: 16px; } .views button { font-size: 15px; }
 }
 </style>
 </head>
@@ -158,7 +159,7 @@ td:first-child { font-weight: 600; }
 <main id="page" hidden>
 <header class="top"><div class="wrap">
   <h1 class="who" id="who">@<span data-draw="account">—</span></h1>
-  <nav class="views" id="views" aria-label="View"><button type="button" data-view="followers">Followers</button><button type="button" data-view="reposts">Reposts</button></nav>
+  <nav class="views" id="views" aria-label="View"><button type="button" data-view="followers">Followers</button><button type="button" data-view="reposts">Reposts</button><button type="button" data-view="clicks">Link clicks</button></nav>
   <div class="ranges" id="ranges" role="group" aria-label="Date range">
     <button type="button" data-days="7" aria-label="7 days">7D</button>
     <button type="button" data-days="30" aria-label="30 days">30D</button>
@@ -169,6 +170,7 @@ td:first-child { font-weight: 600; }
   <div class="acts"><button type="button" class="plain" id="refresh">Refresh</button><button type="button" class="plain" id="signout">Sign out</button></div>
 </div></header>
 <div id="reposts" hidden><section class="part" id="reminders"></section></div>
+<div class="wrap" id="clicks" hidden></div>
 <div class="wrap" id="followers">
   <p class="note" id="note" role="status" hidden></p>
   <div class="hero">
@@ -739,10 +741,13 @@ app.draw('rows', (el) => {
 </script>
 <script src="reminders.js"></script>
 <script src="reposts.js"></script>
+<script src="clicks.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 // The server that keeps the reposts and sends the daily reminder. It checks the login too.
 const REPOSTS = "https://repost-picker.page-gate.workers.dev";
+// The server that holds the links page and counts its clicks.
+const LINKS = "https://links-page.page-gate.workers.dev";
 const EMPTY = {log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []};
 let token = null, lastWidth = 0, working = false, again = false;
 const wait = (s) => s < 90 ? 'a minute' : s < 5400 ? Math.ceil(s / 60) + ' minutes' : Math.ceil(s / 3600) + ' hours';
@@ -784,6 +789,7 @@ function lock(msg) {
   tabsFor = remindFor = null;
   loaded = false;
   reposts.clear();
+  clicks.clear();
   $('reminders').replaceChildren();
   if (window.SiteTabs) SiteTabs.clear();
   else document.cookie = 'tabs=; domain=alyxyeen.com; path=/; max-age=0; secure';
@@ -800,13 +806,15 @@ function remind() {
   Reminders.mount($('reminders'), {server: REPOSTS, token: () => token});
 }
 
-// Two views share this page. The last one used opens next time, and a reminder always opens Reposts.
+// These views share this page. The last one used opens next time, and a reminder always opens Reposts.
 const VIEW = 'dashboard-view';
 let view = 'followers', loaded = false;
-try { if (localStorage.getItem(VIEW) === 'reposts') view = 'reposts'; } catch {}
+try { const last = localStorage.getItem(VIEW); if (last === 'reposts' || last === 'clicks') view = last; } catch {}
 if (location.hash === '#today') view = 'reposts';
 const reposts = Reposts.mount($('reposts'), {server: REPOSTS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your picks.'); }});
+const clicks = Clicks.mount($('clicks'), {server: LINKS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your link clicks.'); }});
 function paint() {
+  $('clicks').hidden = view !== 'clicks';
   $('reposts').hidden = view !== 'reposts';
   $('followers').hidden = $('ranges').hidden = $('who').hidden = view !== 'followers';
   for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === view);
@@ -815,8 +823,8 @@ function go(to) {
   if (to !== view) { view = to; paint(); scrollTo(0, 0); if (view === 'followers' && loaded) app.render(); }
   try { localStorage.setItem(VIEW, view); } catch {}
   if (!token) return;
-  // Reposts doesn't wait for the follower numbers, which can be slow.
-  if (view === 'reposts') { tabs(); remind(); reposts.load(); } else sync();
+  // Reposts and Link clicks don't wait for the follower numbers, which can be slow.
+  if (view === 'reposts') { tabs(); remind(); reposts.load(); } else if (view === 'clicks') { tabs(); clicks.load(); } else sync();
 }
 paint();
 $('views').onclick = (e) => { const b = e.target.closest('[data-view]'); if (b) go(b.dataset.view); };
@@ -830,6 +838,11 @@ async function show() {
     $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard';
     tabs(); remind();
     return reposts.load();
+  }
+  if (view === 'clicks') {
+    $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard';
+    tabs();
+    return clicks.load();
   }
   const r = await fetch(SERVER + '/dashboard', {headers: {Authorization: 'Bearer ' + token}});
   if (r.status === 401) { await Gate.signOut(); return lock('Sign in again to see the latest numbers.'); }
