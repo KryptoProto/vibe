@@ -78,7 +78,7 @@ window.Reminders = (() => {
         clearTimeout(timer);
         timer = setTimeout(async () => {
           if (!input.value || input.value === time) { input.value = time; return; }
-          try { time = (await call("/reminders", { time: input.value })).time; say.textContent = "Saved. You'll get it at " + clock(time) + ", Denver time."; }
+          try { time = (await call("/reminders", { time: input.value })).time; say.textContent = "Saved. You'll get it at " + clock(time) + ", Denver time."; dispatchEvent(new CustomEvent("repost-time", { detail: time })); }
           catch (e) { console.error(e); input.value = time; say.textContent = "The new time didn't save. Try again."; }
         }, 700);
       };
@@ -98,6 +98,14 @@ window.Reminders = (() => {
         el("p", { textContent: "Get one a day when your pick is ready. It never shows the post on your lock screen." }),
         el("div", { className: "rem-row" }, button("Turn on", on, true)));
     }
+
+    // Follows a new time saved on the day's pick.
+    addEventListener("repost-time", (e) => {
+      if (time === e.detail) return;
+      time = e.detail;
+      const input = body.querySelector("input");
+      if (input) input.value = time;
+    });
 
     if (can) {
       try {

@@ -35,6 +35,7 @@ svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width:
 .over { position: absolute; z-index: 1; left: 16px; right: 16px; }
 .over.a { top: 10px; } .over.b { bottom: 12px; }
 h1 { font-size: 46px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02em; line-height: 1; margin-left: -2px; }
+.at { min-height: 44px; margin: -10px 0 -10px -6px; padding: 0 6px; font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .why { font-size: 21px; font-weight: 650; line-height: 1.22; letter-spacing: -.01em; text-wrap: balance; margin-top: 3px; }
 .stats { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; padding: 12px 0 10px; }
 .stats b { display: block; font-size: 21px; font-weight: 700; font-stretch: 110%; letter-spacing: -.03em; line-height: 1.2; font-variant-numeric: tabular-nums; }
@@ -147,7 +148,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style><main><div class="load" id="load" role="status">Loading…</div><div id="all" hidden>
       <section id="today"></section>
-      <section><h2>Next up</h2><p class="soft small" id="nextsay"></p><div class="strip" id="strip"></div></section>
+      <section><h2>Next up</h2><p class="soft small" id="nextsay"></p><div class="strip" id="strip"></div><button class="link" id="attime" data-do="time"></button></section>
       <section><h2>Results</h2><div id="results"></div></section>
       <section id="library"><h2>Library</h2>
         <div class="pills" id="lists"></div>
@@ -211,7 +212,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       if (hero) {
         const live = isToday();
         $("today").innerHTML = `<div class="pic">${inside(p, true)}
-            <div class="over a"><h1>${live ? "Today" : tomorrow(S.day) ? "Tomorrow" : "Up first"}</h1><p>${long(S.day)}${S.time ? " at " + hour(S.time) : ""}</p></div>
+            <div class="over a"><h1>${live ? "Today" : tomorrow(S.day) ? "Tomorrow" : "Up first"}</h1><p>${long(S.day)}${S.time ? ` at <button class="at" data-do="time" aria-label="Change the repost time, now ${hour(S.time)}">${hour(S.time)}</button>` : ""}</p></div>
             <div class="over b"><p class="small">${kind(p)}</p><p class="why">${why(p)}</p></div></div>
           ${warn(p)}${stats(p)}<p class="cap">${esc(p.text)}</p>
           <div class="acts">${link(p, opened === p.id ? "" : "go", 'data-do="open"')}${live ? `<button class="btn ${opened === p.id ? "go" : ""}" data-do="done">Done</button>` : '<button class="btn" data-do="swap" data-i="0">Swap</button>'}</div>
@@ -227,6 +228,8 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       const days = S.queue.map((q, i) => ({ q, i })).filter(({ q, i }) => q && (i || !hero));
       $("strip").innerHTML = days.map(({ q, i }) => { const x = P[q.id], day = add(S.day, i); return `<button data-do="day" data-i="${i}"><b>${tomorrow(day) ? "Tomorrow" : say(day, { weekday: "short", day: "numeric" })}</b>${pic(x)}<small>${kind(x)}<br>${short(x.views)} views</small></button>`; }).join("");
       $("nextsay").textContent = days.length ? "Tap a day to swap or move it." : "No more posts can be suggested in the next two weeks.";
+      $("attime").hidden = !S.time;
+      $("attime").textContent = S.time ? `Repost time: ${hour(S.time)}. Change it` : "";
       $("exact").textContent = S.exactFrom ? `Exact from your X export for posts since ${say(S.exactFrom, { month: "long", day: "numeric" })}. Older posts use X's API numbers.` : "These are X's API numbers. Import an export for exact ones.";
       drawResults();
       const keep = $("tag").value;
@@ -290,6 +293,13 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         ${now ? "" : `<button class="btn go" data-do="use" data-id="${id}">${S.today < S.day && !doneToday() ? "Make it the first pick" : "Make it today's pick"}</button>`}
         ${link(p)}
         <div class="links"><button class="link" data-do="never" data-id="${id}">${p.never ? "Allow reposting again" : "Never repost"}</button><span class="link" style="text-decoration:none;display:flex;align-items:center">${md(p.day)}, ${p.label === "Exact" ? "exact numbers" : "API numbers"}</span></div>`, p.type === "video" ? "Video" : "Photo");
+    }
+    function timeSheet(error = "", value = S.time) {
+      open = () => timeSheet();
+      sheet(`<p class="soft">Your pick shows this time every day, and your reminder comes then if it's on.</p>
+        <label>Denver time<input type="time" id="time" value="${esc(value)}" required></label>
+        ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+        <button class="btn go" data-do="saveTime">Save</button>`, "Repost time");
     }
     function tagSheet(error = "") {
       open = () => tagSheet();
@@ -362,6 +372,16 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       post: (b) => postSheet(b.dataset.id),
       use: async (b) => { const s = await change("use", { id: b.dataset.id }); if (s) { sheet(""); top0(); toast(isToday() ? "It's today's pick. The rest moved back a day." : "It's the first pick. The rest moved back a day.", s.rev); } },
       tag: async (b) => { const { id, t } = b.dataset; if (await change("tag", { id, tag: t, on: !P[id].tags.includes(t) })) postSheet(id); },
+      time: () => timeSheet(),
+      saveTime: () => work(async () => {
+        const time = $("time").value;
+        if (!time) return timeSheet("Choose a time first.");
+        asked++;
+        const saved = (await call("/reminders", { time })).time;
+        sheet("");
+        dispatchEvent(new CustomEvent("repost-time", { detail: saved }));
+        toast(`Saved. Your repost time is ${hour(saved)}.`);
+      }),
       tags: () => tagSheet(),
       addTag: async () => { const s = await change("addTag", { name: $("newtag").value }); if (s) tagSheet(s.error); },
       removeTag: async (b) => { const s = await change("removeTag", { tag: b.dataset.t }); if (s) { tagSheet(s.error); if (!s.error) toast("Tag removed.", s.rev); } },
@@ -393,6 +413,8 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       act[b.dataset.do](b);
     });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("sheet").firstChild && !busy) sheet(""); });
+    // The Reminders panel can change the time too, so both follow this event.
+    addEventListener("repost-time", (e) => { if (S) { S.time = e.detail; draw(); } });
     // A picture that can't load is tried once at its full address, then left out.
     root.addEventListener("error", (e) => {
       const i = e.target;
