@@ -6,6 +6,10 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a0c11">
 <title>Loading…</title>
+<meta name="apple-mobile-web-app-title" content="Dashboard">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>if(/(^|; )tabs=./.test(document.cookie)){const s=document.createElement("script");s.src="https://dashboard.alyxyeen.com/tabs.js";s.dataset.manual="";document.head.append(s)}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0c11'/%3E%3Cpath d='M6 23l7-7 5 4 8-11' fill='none' stroke='%235BCEFA' stroke-width='3'/%3E%3Ccircle cx='26' cy='9' r='3' fill='%23F5A9B8'/%3E%3C/svg%3E">
 <script src="https://glowup.alyxyeen.com/gate.js?v=2"></script>
@@ -222,6 +226,7 @@ td:first-child { font-weight: 600; }
       </dl>
     </section>
   </div>
+  <section class="part" id="reminders"></section>
   <footer class="foot"><p>Estimated totals count back from the first logged reading using daily follows and unfollows, so they may be off by a few. Imported days follow X's clock, 5 PM to 5 PM Mountain in winter. Line charts may not start at zero.</p></footer>
 </div>
 </main>
@@ -721,8 +726,11 @@ app.draw('rows', (el) => {
   }
 });
 </script>
+<script src="reminders.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+// The server that sends the daily reminder.
+const REPOSTS = "https://repost-picker.page-gate.workers.dev";
 const EMPTY = {log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []};
 let token = null, lastWidth = 0, working = false;
 const wait = (s) => s < 90 ? 'a minute' : s < 5400 ? Math.ceil(s / 60) + ' minutes' : Math.ceil(s / 3600) + ' hours';
@@ -761,13 +769,23 @@ async function tabs() {
 
 function lock(msg) {
   token = null;
-  tabsFor = null;
+  tabsFor = remindFor = null;
   if (window.SiteTabs) SiteTabs.clear();
   else document.cookie = 'tabs=; domain=alyxyeen.com; path=/; max-age=0; secure';
   for (const k in picks) delete picks[k];
   app.load(EMPTY);
   gate(msg);
 }
+
+// Draws the Reminders panel once per sign in.
+let remindFor = null;
+function remind() {
+  if (remindFor === token || !window.Reminders) return;
+  remindFor = token;
+  Reminders.mount($('reminders'), {server: REPOSTS, token: () => token});
+}
+// Tapping a reminder opens the day's pick.
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.open === 'today') location.hash = 'today'; });
 
 async function show() {
   const r = await fetch(SERVER + '/dashboard', {headers: {Authorization: 'Bearer ' + token}});
@@ -776,6 +794,7 @@ async function show() {
   const d = await r.json();
   $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
   tabs();
+  remind();
   app.load({log: d.log, settings: d.settings, analytics: d.analytics || []});
 }
 
