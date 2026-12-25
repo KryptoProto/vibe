@@ -820,9 +820,9 @@ try { const last = localStorage.getItem(VIEW); if (last === 'reposts' || last ==
 const planAddress = () => /^#plan(-|$)/.test(location.hash);
 if (location.hash === '#today') view = 'reposts';
 if (planAddress()) view = 'plan';
-const reposts = Reposts.mount($('reposts'), {server: REPOSTS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your picks.'); }});
-const clicks = Clicks.mount($('clicks'), {server: LINKS, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your link clicks.'); }});
-const planner = Planner.mount($('plan'), {server: PLANNER, token: () => token, signedOut: () => { Gate.signOut(); lock('Sign in again to see your planner.'); }});
+const reposts = Reposts.mount($('reposts'), {server: REPOSTS, token: () => token, signedOut: () => { Gate.signOut(token); lock('Sign in again to see your picks.'); }});
+const clicks = Clicks.mount($('clicks'), {server: LINKS, token: () => token, signedOut: () => { Gate.signOut(token); lock('Sign in again to see your link clicks.'); }});
+const planner = Planner.mount($('plan'), {server: PLANNER, token: () => token, signedOut: () => { Gate.signOut(token); lock('Sign in again to see your planner.'); }});
 // The site menu's update check runs this just before it reloads the page.
 window.beforeUpdate = () => planner.keep();
 function paint() {
@@ -865,7 +865,7 @@ async function show() {
     return planner.load();
   }
   const r = await fetch(SERVER + '/dashboard', {headers: {Authorization: 'Bearer ' + token}});
-  if (r.status === 401) { await Gate.signOut(); return lock('Sign in again to see the latest numbers.'); }
+  if (r.status === 401) { await Gate.signOut(token); return lock('Sign in again to see the latest numbers.'); }
   if (!r.ok) return $('page').hidden ? stuck(SOURCE) : note(SOURCE);
   const d = await r.json();
   $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
