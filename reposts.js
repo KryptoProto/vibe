@@ -1,4 +1,4 @@
-// The Reposts view: today's photo and video, the next two weeks, past reposts and every post.
+// The Reposts view: today's photos and videos, the schedule for the next two weeks, past reposts and every post.
 // Reposts.mount(element, { server, token, signedOut }) sets it up. load() gets the latest, clear() forgets everything.
 // All posts and numbers come from the server after sign in. None are kept in this file or on the device.
 window.Reposts = (() => {
@@ -47,6 +47,7 @@ h1 { font-size: 46px; font-weight: 800; font-stretch: 125%; letter-spacing: -.02
 .btn { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 16px; border-radius: 99px; font-weight: 700; font-size: 17px; text-decoration: none; text-align: center; border: 1.5px solid var(--edge); }
 .btn.go { background: var(--blue); color: #0a0c11; border-color: var(--blue); }
 .acts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.two .btn { padding: 0 8px; font-size: 16px; }
 .links { display: flex; justify-content: space-between; }
 .link { min-height: 46px; color: var(--soft); font-size: 15px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 5px; }
 .warn { margin-top: 12px; padding: 12px 14px; background: var(--pink); color: #0a0c11; border-radius: 12px; font-weight: 550; font-size: 15px; }
@@ -73,6 +74,18 @@ h2 { font-size: 25px; font-weight: 700; font-stretch: 108%; letter-spacing: -.02
 .strip .pic { height: 155px; border-radius: 12px; }
 .strip b { display: block; font-size: 15px; font-weight: 600; margin-bottom: 6px; }
 .strip small { display: block; font-size: 14px; color: var(--soft); margin-top: 6px; }
+.strip b + small { margin: -6px 0 6px; }
+
+/* the schedule */
+.kind + .kind { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--rule); }
+.kind h3 { font-size: 21px; font-weight: 700; letter-spacing: -.01em; }
+.sheet select { height: 48px; border-radius: 12px; margin-top: 5px; }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin-top: 10px; }
+.week button { min-height: 46px; border-radius: 10px; border: 1.5px solid var(--edge); font-size: 14px; font-weight: 600; text-align: center; }
+.week button[aria-pressed=true] { background: var(--white); color: #0a0c11; border-color: var(--white); }
+.sum { margin-top: 22px; padding: 14px; background: var(--night); border-radius: 12px; font-size: 15px; }
+.sum p + p { margin-top: 8px; color: var(--soft); }
+.sum .hot { color: var(--pink); }
 
 .res { margin-top: 22px; }
 .res li { list-style: none; border-top: 1px solid var(--rule); }
@@ -139,6 +152,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
 #sheet:empty ~ #toast .toast { top: auto; bottom: calc(16px + env(safe-area-inset-bottom)); }
 ::slotted(section) { margin-top: 48px !important; }`;
   const TYPES = ["photo", "video"], NAME = { photo: "Photo", video: "Video" };
+  const WEEK = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], MOST = 3, FIRST_TIME = { photo: "17:00", video: "09:00" };
   const LIST = { provenHits: "Proven hit", hiddenGems: "Hidden gem" };
   const ICON = {
     photo: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3.5 17l5-4.5 3.5 3 3.5-3.5 5 5"/></svg>',
@@ -154,6 +168,8 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
   const md = (day) => say(day, { month: "short", day: "numeric" });
   const long = (day) => say(day, { weekday: "long", month: "long", day: "numeric" });
   const clock = (at) => new Date(at).toLocaleTimeString("en-US", { timeZone: "America/Denver", hour: "numeric", minute: "2-digit" });
+  const clockNow = () => new Date().toLocaleTimeString("en-GB", { timeZone: "America/Denver", hour: "2-digit", minute: "2-digit" });
+  const and = (list) => (list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list.at(-1));
   const hour = (t) => { const [h, m] = t.split(":").map(Number); return (h % 12 || 12) + (m ? ":" + String(m).padStart(2, "0") : "") + (h < 12 ? " AM" : " PM"); };
   const https = (u) => (/^https:\/\//.test(u || "") ? esc(u) : "");
   const smaller = (u) => (/^https:\/\/pbs\.twimg\.com\/[^?]+$/.test(u) ? u + "?name=small" : u);
@@ -162,7 +178,7 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = `<style>${CSS}</style><main><div class="load" id="load" role="status">Loading…</div><div id="all" hidden>
       <section id="today"></section>
-      <section><h2>Next up</h2><p class="soft small" id="nextsay"></p>${TYPES.map((t) => `<h3 class="strip-name" id="name-${t}"></h3><div class="strip" id="strip-${t}"></div>`).join("")}<button class="link" data-do="time">Change the times</button></section>
+      <section><h2>Next up</h2><p class="soft small" id="nextsay"></p>${TYPES.map((t) => `<h3 class="strip-name" id="name-${t}"></h3><div class="strip" id="strip-${t}"></div>`).join("")}<div class="acts two"><button class="btn" data-do="plan">Schedule</button><button class="btn" data-do="oneDay">Change one day</button></div></section>
       <section id="auto" hidden></section>
       <section><h2>Results</h2><div id="results"></div></section>
       <section id="library"><h2>Library</h2>
@@ -186,8 +202,8 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         <button class="link" data-do="backup">Download a backup</button>
       </div></div></main><div id="sheet"></div><div id="toast" role="status"></div>`;
     const $ = (id) => root.getElementById(id);
-    let S = null, P = {}, view, opened, picked, open, from, timer, busy = false, asked = 0;
-    const forget = () => { S = null; P = {}; view = { list: "provenHits", all: false, results: false }; opened = null; picked = null; open = null; };
+    let S = null, P = {}, view, opened, picked, draft, open, from, timer, busy = false, asked = 0;
+    const forget = () => { S = null; P = {}; view = { list: "provenHits", all: false, results: false }; opened = null; picked = null; draft = null; open = null; };
     forget();
 
     async function call(path, body) {
@@ -214,13 +230,22 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     const stats = (p) => `<div class="stats"><div><b>${n(p.views)}</b><span>Views</span></div><div><b>${n(p.likes)}</b><span>Likes</span></div><div><b>${n(p.reposts)}</b><span>Reposts</span></div><div><b>${pct(p.rate)}</b><span>Engagement</span></div></div>`;
     const lastRepost = (id) => S.reposts.findLast((r) => r.id === id);
     const warn = (p) => { const r = lastRepost(p.id); return r ? `<p class="warn">You reposted this on ${md(r.day)}. Undo that repost on X first, or the new one won't go through.</p>` : ""; };
-    const why = (p) => esc(p.why || (S.queues[p.type].items.some((x) => x && x.own && x.id === p.id) ? "Your own choice" : `One of your next best ${p.type}s`));
+    const why = (p) => esc(p.why || (S.queues[p.type].some((x) => x.own && x.id === p.id) ? "Your own choice" : `One of your next best ${p.type}s`));
     const link = (p, cls = "", extra = "") => `<a class="btn ${cls}" href="${https(p.url)}" target="_blank" rel="noopener" ${extra}>Open on X</a>`;
     const typeOf = (id) => P[id].type;
-    const first = (t) => S.queues[t].items[0] && P[S.queues[t].items[0].id];
-    const doneToday = (t) => S.reposts.findLast((r) => r.day === S.today && P[r.id] && typeOf(r.id) === t);
-    const isToday = (t) => S.queues[t].day === S.today;
+    // A place is a day and a time in the schedule, with the post that has it. One without a time only goes out by hand.
+    const ofToday = (t) => S.queues[t].filter((q) => q.day === S.today), later = (t) => S.queues[t].filter((q) => q.day > S.today);
+    const isToday = (id) => !!P[id] && ofToday(typeOf(id)).some((q) => q.id === id);
     const tomorrow = (day) => day === add(S.today, 1);
+    const when = (q) => (q.day === S.today ? "today" : tomorrow(q.day) ? "tomorrow" : "on " + say(q.day, { weekday: "long", month: "short", day: "numeric" })) + (q.time ? " at " + hour(q.time) : "");
+    const upcoming = () => TYPES.flatMap((t) => S.queues[t].filter((q) => q.id && q.time && (q.day > S.today || q.time > clockNow())).map((q) => ({ ...q, t }))).sort((a, b) => (a.day + a.time).localeCompare(b.day + b.time))[0];
+
+    // ---------- the schedule ----------
+    // A rule is { every, from, times } or { on, times }. The server's schedule.js has the same two lines.
+    const usual = (rule, day) => ((rule.on ? rule.on.includes(new Date(day).getUTCDay()) : day >= rule.from && Math.round((Date.parse(day) - Date.parse(rule.from)) / 864e5) % rule.every === 0) ? rule.times : []);
+    const timesOn = (t, day) => S.schedule.days[day]?.[t] ?? usual(S.schedule[t], day);
+    const often = (rule) => (rule.on ? "every " + and(rule.on.map((d) => WEEK[d])) : rule.every === 1 ? "every day" : rule.every === 7 ? "once a week" : `every ${rule.every} days`);
+    const says = (t, rule = S.schedule[t]) => (rule.times.length ? `${NAME[t]}s ${often(rule)} at ${and(rule.times.map(hour))}` : `No ${t}s`);
 
     // ---------- automatic reposts ----------
     const TROUBLE = {
@@ -230,13 +255,17 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       busy: "X didn't answer after three tries. Check whether this repost went out before doing it yourself.",
     };
     // The line under one of today's picks.
-    function autoLine(t) {
-      const a = S.auto.picks[t];
+    function autoLine(t, q) {
+      const a = S.auto.today[t][q.time], skip = (words) => `<button data-do="autoSkip" data-q="${t}" data-time="${q.time}">${words}</button>`;
+      if (S.auto.on && !q.time) return '<div class="auto"><span>You chose this one, so it won\'t go out by itself</span></div>';
+      if (!a) return "";
       if (a.problem) return `<p class="warn">${TROUBLE[a.problem] || TROUBLE.refused}</p>`;
-      if (a.today === "set") return `<div class="auto"><span>Goes out by itself at ${hour(S.times[t])}</span><button data-do="autoSkip" data-q="${t}">Not today</button></div>`;
-      if (a.today === "over") return `<div class="auto"><span>Goes out by itself tomorrow at ${hour(S.times[t])}</span></div>`;
-      if (a.today === "skipped") return `<div class="auto"><span>Won't go out by itself today</span><button data-do="autoSkip" data-q="${t}">Undo</button></div>`;
-      return "";
+      if (a.is === "set") return `<div class="auto"><span>Goes out by itself at ${hour(q.time)}</span>${skip("Not today")}</div>`;
+      if (a.is === "skipped") return `<div class="auto"><span>Won't go out by itself today</span>${skip("Undo")}</div>`;
+      if (a.is !== "over") return "";
+      // It waits for the next free place after today, behind any others that are left over.
+      const next = later(t)[ofToday(t).filter((x) => x.time < q.time && S.auto.today[t][x.time]?.is !== "set").length];
+      return `<div class="auto"><span>${next ? `Goes out by itself ${when(next)}` : "Won't go out by itself today"}</span></div>`;
     }
     function drawAuto() {
       const a = S.auto;
@@ -244,24 +273,26 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       const off = '<div class="links"><button class="link" data-do="disconnect">Disconnect X</button></div>';
       $("auto").innerHTML = "<h2>Automatic reposts</h2>" + (a.ended ? '<p class="warn">X ended the sign-in, so automatic reposts are off. Connect X again.</p>' : "") + (
         !a.ready ? '<p class="soft">Not set up yet. The server still needs the keys from your X app.</p>'
-        : !a.handle ? '<p class="soft">Your daily photo and video can go out by themselves. Connect X first, then turn it on.</p><button class="btn" data-do="connect">Connect X</button>'
-        : a.on ? `<p class="soft">On for @${esc(a.handle)}. ${times()}, every day.</p><button class="btn" data-do="autoOff">Turn off</button>${off}`
+        : !a.handle ? '<p class="soft">Your photos and videos can go out by themselves, on your schedule. Connect X first, then turn it on.</p><button class="btn" data-do="connect">Connect X</button>'
+        : a.on ? `<p class="soft">On for @${esc(a.handle)}. ${TYPES.map((t) => says(t)).join(". ")}.</p><button class="btn" data-do="autoOff">Turn off</button>${off}`
         : `<p class="soft">Off. X is connected as @${esc(a.handle)}.</p><button class="btn" data-do="autoAsk">Turn on</button>${off}`);
     }
-    const byTime = () => [...TYPES].sort((a, b) => S.times[a].localeCompare(S.times[b]));
-    const times = () => byTime().map((t, i) => `${i ? t : NAME[t]} at ${hour(S.times[t])}`).join(", ");
     const auto = (path, body) => work(async () => { asked++; S.auto = (await call(path, body)).auto; draw(); return S.auto; });
 
     // ---------- sections ----------
     function draw() {
-      const waits = (t) => (first(t) && isToday(t) ? 0 : 1);
-      $("today").innerHTML = `<header><h1>Today</h1><p>${long(S.today)}</p></header>` + byTime().sort((a, b) => waits(a) - waits(b)).map((t) => `<div class="pick">${drawPick(t)}</div>`).join("");
+      const left = TYPES.flatMap((t) => ofToday(t).map((q) => ({ t, q }))).sort((a, b) => !a.q.id - !b.q.id || (a.q.time || "").localeCompare(b.q.time || ""));
+      const done = S.reposts.filter((r) => r.day === S.today && P[r.id]), next = upcoming();
+      $("today").innerHTML = `<header><h1>Today</h1><p>${long(S.today)}</p></header>`
+        + [...left.map(({ t, q }) => drawPick(t, q)), ...done.map(drawDone)].map((html) => `<div class="pick">${html}</div>`).join("")
+        + (left.length || done.length ? "" : `<h2>Nothing planned today</h2><p class="soft" style="margin-top:6px">${next ? `Next is a ${next.t} ${when(next)}. ` : ""}You can still choose any post from the library.</p>`);
       for (const t of TYPES) {
-        const { day: start, items } = S.queues[t], days = items.map((q, i) => ({ q, i })).filter(({ q, i }) => q && (i || !isToday(t)));
-        $("name-" + t).textContent = days.length ? `${NAME[t]}s at ${hour(S.times[t])}` : `No more ${t}s can be suggested in the next two weeks`;
-        $("strip-" + t).innerHTML = days.map(({ q, i }) => { const x = P[q.id], day = add(start, i); return `<button data-do="day" data-q="${t}" data-i="${i}"><b>${tomorrow(day) ? "Tomorrow" : say(day, { weekday: "short", day: "numeric" })}</b>${pic(x)}<small>${kind(x)}<br>${short(x.views)} views</small></button>`; }).join("");
+        const next = later(t), days = next.map((q) => ({ q, i: S.queues[t].indexOf(q) })).filter(({ q }) => q.id);
+        $("name-" + t).textContent = next.length && !days.length ? `No more ${t}s can be suggested in the next two weeks` : says(t);
+        $("strip-" + t).innerHTML = days.map(({ q, i }) => { const x = P[q.id]; return `<button data-do="day" data-q="${t}" data-i="${i}"><b>${tomorrow(q.day) ? "Tomorrow" : say(q.day, { weekday: "short", day: "numeric" })}</b><small>${hour(q.time)}</small>${pic(x)}<small>${kind(x)}<br>${short(x.views)} views</small></button>`; }).join("");
       }
-      $("nextsay").textContent = "Tap a day to swap or move it.";
+      const changed = Object.keys(S.schedule.days).filter((d) => d >= S.today).sort();
+      $("nextsay").textContent = "Tap a post to swap or move it." + (changed.length ? ` Different just for ${and(changed.map((d) => (d === S.today ? "today" : md(d))))}.` : "");
       $("exact").textContent = S.exactFrom ? `Exact from your X export for posts since ${say(S.exactFrom, { month: "long", day: "numeric" })}. Older posts use X's API numbers.` : "These are X's API numbers. Import an export for exact ones.";
       drawAuto();
       drawResults();
@@ -271,19 +302,18 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       drawLibrary();
     }
 
-    function drawPick(t) {
-      const p = first(t), done = doneToday(t);
-      if (p && isToday(t)) return `<div class="pic">${inside(p, true)}
-          <div class="over a"><h2>${NAME[t]}</h2><p>at <button class="at" data-do="time" aria-label="Change the times. ${NAME[t]} is now at ${hour(S.times[t])}">${hour(S.times[t])}</button></p></div>
+    function drawPick(t, q) {
+      const p = P[q.id];
+      if (!p) return `<h2>${NAME[t]}</h2><p class="soft" style="margin-top:6px">Nothing to suggest for ${hour(q.time)}. You can still choose any ${t} from the library.</p>`;
+      return `<div class="pic">${inside(p, true)}
+          <div class="over a"><h2>${NAME[t]}</h2>${q.time ? `<p>at <button class="at" data-do="plan" aria-label="Change the schedule. This ${t} is at ${hour(q.time)}">${hour(q.time)}</button></p>` : ""}</div>
           <div class="over b"><p class="small">${kind(p)}</p><p class="why">${why(p)}</p></div></div>
-        ${S.auto.on ? "" : warn(p)}${autoLine(t)}${stats(p)}<p class="cap">${esc(p.text)}</p>
+        ${S.auto.on ? "" : warn(p)}${autoLine(t, q)}${stats(p)}<p class="cap">${esc(p.text)}</p>
         <div class="acts">${link(p, opened === p.id ? "" : "go", `data-do="open" data-id="${p.id}"`)}<button class="btn ${opened === p.id ? "go" : ""}" data-do="done" data-id="${p.id}">Done</button></div>
-        <div class="links"><button class="link" data-do="skip" data-id="${p.id}">Skip for now</button><button class="link" data-do="never" data-id="${p.id}">Never repost</button></div>`;
-      if (done) return `<div class="done"><div class="row">${pic(P[done.id])}<div><h3>${NAME[t]} reposted at ${clock(done.at)}</h3><p class="soft">It can come back in ${S.rest} days.</p></div></div>
-        <div class="links"><button class="link" data-do="undone" data-id="${done.id}">I didn't repost it</button></div></div>`;
-      const { day, items } = S.queues[t], next = items.findIndex(Boolean);
-      return `<h2>${NAME[t]}</h2><p class="soft" style="margin-top:6px">Nothing to suggest today. ${next >= 0 ? `The next one is ${long(add(day, next))}. ` : ""}You can still choose any ${t} from the library.</p>`;
+        <div class="links"><button class="link" data-do="skip" data-id="${p.id}" data-time="${q.time || ""}">Skip for now</button><button class="link" data-do="never" data-id="${p.id}">Never repost</button></div>`;
     }
+    const drawDone = (r) => `<div class="done"><div class="row">${pic(P[r.id])}<div><h3>${NAME[typeOf(r.id)]} reposted at ${clock(r.at)}</h3><p class="soft">It can come back in ${S.rest} days.</p></div></div>
+        <div class="links"><button class="link" data-do="undone" data-id="${r.id}">I didn't repost it</button></div></div>`;
 
     // ---------- how reposts did ----------
     const resultOf = (r) => S.results && S.results.list[r.id + " " + r.at];
@@ -361,21 +391,21 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       else { open = null; if (from && from.isConnected) from.focus({ preventScroll: true }); from = null; }
     }
     function daySheet(id) {
-      const t = typeOf(id), { day: start, items } = S.queues[t], i = items.findIndex((q) => q && q.id === id);
+      const t = typeOf(id), items = S.queues[t], i = items.findIndex((q) => q.id === id);
       if (i < 0) return sheet("");
       open = () => daySheet(id);
-      const p = P[id], day = add(start, i);
-      const earlier = i === 1 && isToday(t) ? "Move to today" : "A day earlier";
+      const p = P[id], q = items[i];
+      const earlier = i && items[i - 1].day === S.today && q.day !== S.today ? "Move to today" : "Move earlier";
       sheet(`${pic(p)}${warn(p)}<p class="why">${why(p)}</p>${stats(p)}
         <button class="btn go" data-do="swap" data-id="${id}" data-i="${i}">Swap for the next best</button>
-        <div class="acts"><button class="btn" data-do="move" data-id="${id}" data-by="-1" ${i ? "" : "disabled"}>${earlier}</button><button class="btn" data-do="move" data-id="${id}" data-by="1" ${i >= items.length - 1 ? "disabled" : ""}>A day later</button></div>
-        <div class="links"><button class="link" data-do="post" data-id="${id}">Post and tags</button><button class="link" data-do="never" data-id="${id}">Never repost</button></div>`, `${NAME[t]}, ${long(day)}`);
+        <div class="acts"><button class="btn" data-do="move" data-id="${id}" data-by="-1" ${i ? "" : "disabled"}>${earlier}</button><button class="btn" data-do="move" data-id="${id}" data-by="1" ${i >= items.length - 1 ? "disabled" : ""}>Move later</button></div>
+        <div class="links"><button class="link" data-do="post" data-id="${id}">Post and tags</button><button class="link" data-do="never" data-id="${id}">Never repost</button></div>`, `${NAME[t]}, ${say(q.day, { weekday: "short", month: "short", day: "numeric" })}${q.time ? ", " + hour(q.time) : ""}`);
     }
     function postSheet(id) {
       const p = P[id];
       if (!p) return sheet("");
       open = () => postSheet(id);
-      const t = p.type, now = isToday(t) && first(t) === p;
+      const t = p.type, now = isToday(id);
       const status = p.never ? "You chose never to repost this."
         : p.blocked.includes("dated") ? "Tagged Dated, so it isn't suggested."
         : p.blocked.includes("reposted recently") ? "Reposted in the last " + S.rest + " days, so it isn't suggested."
@@ -387,16 +417,74 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
         ${link(p)}
         <div class="links"><button class="link" data-do="never" data-id="${id}">${p.never ? "Allow reposting again" : "Never repost"}</button><span class="link" style="text-decoration:none;display:flex;align-items:center">${md(p.day)}, ${p.label === "Exact" ? "exact numbers" : "API numbers"}</span></div>`, p.type === "video" ? "Video" : "Photo");
     }
-    function timeSheet(error = "") {
-      open = () => timeSheet();
-      sheet(`<p class="soft">Reminders and automatic reposts use these times.</p>
-        ${byTime().map((t) => `<label>${NAME[t]}, Denver time<input type="time" id="time-${t}" value="${esc(S.times[t])}" required></label>`).join("")}
-        ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
-        <button class="btn go" data-do="saveTime">Save</button>`, "Repost times");
+    // Both sheets below change a copy, `draft`. Nothing is saved before Save.
+    // Drawing again would close a phone's time wheel, so a changed time only updates the sums.
+    const timeRows = (t, times, none) => (times.length ? times.map((time, i) => `<div class="edit"><input type="time" value="${esc(time)}" data-when="${t}" data-i="${i}" aria-label="${NAME[t]} ${i + 1}, Denver time" required>${times.length > 1 || none ? `<button class="btn" data-do="dropTime" data-q="${t}" data-i="${i}">Remove</button>` : "<span></span>"}</div>`).join("") : `<p class="soft" style="margin-top:8px">No ${t}s</p>`)
+      + (times.length < MOST ? `<button class="link" data-do="addTime" data-q="${t}">Add ${times.length ? "another" : "a"} ${t}</button>` : "");
+    function redraw(error) {
+      const id = root.activeElement && root.activeElement.id;
+      draft.day ? daySheetFor(error) : planSheet(error);
+      if (id && $(id)) $(id).focus({ preventScroll: true });
     }
+    const ruleOf = (d) => ({ ...(d.often === "on" ? { on: d.on } : { every: +d.often || 1, from: d.from }), times: d.often === "0" ? [] : [...d.times].sort() });
+    function openPlan() {
+      draft = Object.fromEntries(TYPES.map((t) => {
+        const r = S.schedule[t], every = r.every || 1;
+        const from = Array.from({ length: 7 }, (_, i) => add(S.today, i)).find((d) => !r.on && usual({ ...r, times: [1] }, d).length) || S.today;
+        return [t, { often: !r.times.length ? "0" : r.on ? "on" : String(every), from, on: r.on || [1, 3, 5], times: r.times.length ? [...r.times] : [FIRST_TIME[t]] }];
+      }));
+      planSheet();
+    }
+    function planSheet(error = "") {
+      open = () => planSheet();
+      const options = [["0", "Never"], ["1", "Every day"], ...[2, 3, 4, 5, 6].map((k) => [String(k), `Every ${k} days`]), ["7", "Once a week"], ["on", "On chosen days"]];
+      sheet(TYPES.map((t) => {
+        const d = draft[t];
+        return `<div class="kind"><h3>${NAME[t]}s</h3>
+          <label>How often<select id="often-${t}">${options.map(([v, name]) => `<option value="${v}" ${v === d.often ? "selected" : ""}>${name}</option>`).join("")}</select></label>
+          ${+d.often > 1 ? `<label>Starting<select id="from-${t}">${Array.from({ length: +d.often }, (_, i) => add(S.today, i)).map((day, i) => `<option value="${day}" ${day === d.from ? "selected" : ""}>${i ? (i === 1 ? "Tomorrow" : long(day)) : "Today"}</option>`).join("")}</select></label>` : ""}
+          ${d.often === "on" ? `<div class="week">${WEEK.map((name, k) => `<button data-do="weekday" data-q="${t}" data-k="${k}" id="week-${t}-${k}" aria-pressed="${d.on.includes(k)}">${name}</button>`).join("")}</div>` : ""}
+          ${d.often === "0" ? "" : `<p class="soft small" style="margin-top:12px">${d.times.length > 1 ? "Times" : "Time"} on those days, in Denver</p>${timeRows(t, d.times)}`}</div>`;
+      }).join("") + `<div class="sum" id="sum">${sums()}</div>${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+        <button class="btn go" data-do="savePlan">Save</button>`, "Schedule");
+    }
+    // What the draft adds up to: how many a week, what X charges, and whether there are enough posts.
+    function sums() {
+      const rate = Object.fromEntries(TYPES.map((t) => { const r = ruleOf(draft[t]); return [t, r.times.length * (r.on ? r.on.length / 7 : 1 / r.every)]; }));
+      const all = rate.photo + rate.video, week = (t) => { const k = rate[t] * 7; return !k ? `no ${t}s` : `${k % 1 ? "about " : ""}${Math.round(k)} ${t}${Math.round(k) === 1 ? "" : "s"}`; };
+      if (!all) return "<p>Nothing goes out, and you get no reminders.</p>";
+      const cost = (each) => "$" + ((all * 365) / 12 * each).toFixed(2), few = TYPES.filter((t) => rate[t] * S.rest > S.ready[t]);
+      return `<p>A week has ${and(TYPES.map(week))}.</p>
+        <p>${S.auto.on ? "That costs" : "With automatic reposts on, that costs"} about ${cost(0.015)} a month from your X credits, and up to ${cost(0.025)} once posts repeat.</p>
+        ${few.map((t) => `<p class="hot">You have ${S.ready[t]} ${t}s that can go out, and this uses ${Math.ceil(rate[t] * S.rest)} every ${S.rest} days. Some times would have nothing to send.</p>`).join("")}
+        ${all > 2 ? '<p class="hot">X bans bulk or spammy reposting. Two a day or fewer is safer.</p>' : ""}`;
+    }
+    function openDay(day) {
+      draft = { day, ...Object.fromEntries(TYPES.map((t) => [t, { times: [...timesOn(t, day)] }])) };
+      daySheetFor();
+    }
+    function daySheetFor(error = "") {
+      open = () => daySheetFor();
+      const days = Array.from({ length: 14 }, (_, i) => add(S.today, i)), { day } = draft;
+      sheet(`<p class="soft">Only this day changes. The rest of your schedule stays as it is.</p>
+        <label>Day<select id="which">${days.map((d, i) => `<option value="${d}" ${d === day ? "selected" : ""}>${i ? (i === 1 ? "Tomorrow, " + md(d) : long(d)) : "Today"}${S.schedule.days[d] ? " (changed)" : ""}</option>`).join("")}</select></label>
+        ${TYPES.map((t) => `<div class="kind" style="margin-top:20px"><h3>${NAME[t]}s</h3>${timeRows(t, draft[t].times, true)}</div>`).join("")}
+        ${error ? `<p class="err" role="alert">${esc(error)}</p>` : ""}
+        <button class="btn go" data-do="saveDay">Save</button>${S.schedule.days[day] ? '<button class="btn" data-do="usualDay">Back to the usual schedule</button>' : ""}`, "Change one day");
+    }
+    // Sends a whole schedule. The server checks it, and gives back the page's new state or what is wrong.
+    const plan = (schedule, said) => work(async () => {
+      if (!TYPES.every((t) => draft[t].times.every(Boolean))) return redraw("Fill in every time first.");
+      asked++;
+      const s = await call("/schedule", schedule);
+      if (s.error) return redraw(s.error);
+      take(s); sheet("");
+      const next = upcoming();
+      toast(`${said} ${next ? `Next is a ${next.t} ${when(next)}.` : "Nothing is planned."}`);
+    });
     function autoSheet() {
       open = () => autoSheet();
-      sheet(`<p>Two reposts go out on X every day until you turn this off. ${times()}.</p>
+      sheet(`<p>Reposts go out on X by themselves, on your schedule, until you turn this off. ${TYPES.map((t) => says(t)).join(". ")}.</p>
         <dl class="facts"><div><dt>Before each one</dt><dd>An alert an hour ahead, if reminders are on</dd></div><div><dt>To stop one</dt><dd>Tap Not today, or Skip for another one</dd></div><div><dt>Cost</dt><dd>About 1.5¢ each, from your X credits</dd></div><div><dt>Repeats</dt><dd>After ${S.rest} days. The older repost is undone first, for 1¢ more</dd></div></dl>
         <button class="btn go" data-do="autoOn">Turn on</button>`, "Automatic reposts");
     }
@@ -455,40 +543,48 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
       open: (b) => { opened = b.dataset.id; setTimeout(() => S && draw(), 300); },
       done: async (b) => { const s = await change("done", { id: b.dataset.id }); if (s) top0(); },
       undone: async (b) => { opened = null; await change("undone", { id: b.dataset.id }); },
-      skip: async (b) => { const { id } = b.dataset, t = typeOf(id), s = await change("skip", { id }); if (s) s.same ? toast("There's nothing else to suggest right now.") : toast(s.auto.picks[t].today === "set" ? `Skipped. This one goes out at ${hour(s.times[t])}.` : "Skipped for now.", s.rev); },
+      skip: async (b) => { const { id, time } = b.dataset, t = typeOf(id), s = await change("skip", { id }); if (s) s.same ? toast("There's nothing else to suggest right now.") : toast(s.auto.today[t][time]?.is === "set" ? `Skipped. This one goes out at ${hour(time)}.` : "Skipped for now.", s.rev); },
       never: async (b) => {
         const id = b.dataset.id, off = P[id].never, s = await change("never", { id, on: !off });
         if (!s) return;
         if (off) return postSheet(id);
         sheet(""); toast("Won't be suggested again.", s.rev);
       },
-      day: (b) => daySheet(S.queues[b.dataset.q].items[+b.dataset.i].id),
+      day: (b) => daySheet(S.queues[b.dataset.q][+b.dataset.i].id),
       swap: async (b) => {
-        const { id } = b.dataset, t = typeOf(id), s = await change("swap", { id }), next = s && s.queues[t].items[+b.dataset.i];
+        const { id } = b.dataset, t = typeOf(id), s = await change("swap", { id }), next = s && s.queues[t][+b.dataset.i];
         if (!s) return;
-        next ? daySheet(next.id) : sheet("");
+        next && next.id ? daySheet(next.id) : sheet("");
         s.same ? toast("There's nothing else to swap in right now.") : toast("Swapped.", s.rev);
       },
       move: async (b) => {
         const id = b.dataset.id, s = await change("move", { id, by: +b.dataset.by });
         if (!s) return;
-        if (first(typeOf(id)) === P[id] && isToday(typeOf(id))) { sheet(""); top0(); } else daySheet(id);
+        if (isToday(id)) { sheet(""); top0(); } else daySheet(id);
       },
       post: (b) => postSheet(b.dataset.id),
-      use: async (b) => { const s = await change("use", { id: b.dataset.id }); if (s) { sheet(""); top0(); toast(`It's today's ${typeOf(b.dataset.id)}. The rest moved back a day.`, s.rev); } },
+      use: async (b) => { const s = await change("use", { id: b.dataset.id }); if (s) { sheet(""); top0(); toast(`It's one of today's. The rest moved back.`, s.rev); } },
       tag: async (b) => { const { id, t } = b.dataset; if (await change("tag", { id, tag: t, on: !P[id].tags.includes(t) })) postSheet(id); },
-      time: () => timeSheet(),
-      saveTime: () => work(async () => {
-        const picked = Object.fromEntries(TYPES.map((t) => [t, $("time-" + t).value]));
-        if (!TYPES.every((t) => picked[t])) return timeSheet("Choose both times first.");
-        asked++;
-        Object.assign(S, await call("/times", picked));
-        sheet(""); draw();
-        toast(`Saved. ${times()}.`);
-      }),
-      autoSkip: async (b) => { const t = b.dataset.q, skip = S.auto.picks[t].today !== "skipped", a = await auto("/auto", { type: t, skip }); if (a) toast(skip ? `Today's ${t} stays here for tomorrow.` : `It goes out at ${hour(S.times[t])}.`); },
+      plan: () => openPlan(),
+      oneDay: () => openDay(add(S.today, 1)),
+      weekday: (b) => { const d = draft[b.dataset.q], k = +b.dataset.k; d.on = d.on.includes(k) ? d.on.filter((x) => x !== k) : [...d.on, k].sort(); redraw(); },
+      dropTime: (b) => { draft[b.dataset.q].times.splice(+b.dataset.i, 1); redraw(); },
+      addTime: (b) => {
+        const { times } = draft[b.dataset.q], mins = (t) => +t.slice(0, 2) * 60 + +t.slice(3);
+        const free = [FIRST_TIME[b.dataset.q], "09:00", "17:00", "13:00", "20:00", "11:00", "15:00"].filter((t) => times.every((x) => Math.abs(mins(x) - mins(t)) >= 60));
+        times.push((draft.day === S.today && free.find((t) => t > clockNow())) || free[0]); times.sort(); redraw();
+      },
+      savePlan: () => plan({ ...Object.fromEntries(TYPES.map((t) => [t, ruleOf(draft[t])])), days: S.schedule.days }, "Saved."),
+      saveDay: () => {
+        const { day } = draft, times = Object.fromEntries(TYPES.map((t) => [t, [...draft[t].times].sort()]));
+        const late = day === S.today && TYPES.flatMap((t) => times[t].filter((x) => x && x <= clockNow() && !timesOn(t, day).includes(x)))[0];
+        if (late) return redraw(`${hour(late)} has already gone by today.`);
+        return plan({ ...S.schedule, days: { ...S.schedule.days, [day]: times } }, `Saved for ${day === S.today ? "today" : md(day)} only.`);
+      },
+      usualDay: () => { const { [draft.day]: gone, ...days } = S.schedule.days; return plan({ ...S.schedule, days }, "Back to the usual schedule."); },
+      autoSkip: async (b) => { const { q: t, time } = b.dataset, skip = S.auto.today[t][time].is !== "skipped", a = await auto("/auto", { type: t, time, skip }); if (a) toast(skip ? `This ${t} stays here for later.` : `It goes out at ${hour(time)}.`); },
       autoAsk: () => autoSheet(),
-      autoOn: async () => { const a = await auto("/auto", { on: true }); if (a) { sheet(""); const t = byTime().find((x) => a.picks[x].today === "set") || byTime()[0]; toast(`On. Next is a ${t} at ${hour(S.times[t])}.`); } },
+      autoOn: async () => { const a = await auto("/auto", { on: true }); if (a) { sheet(""); const next = upcoming(); toast(next ? `On. Next is a ${next.t} ${when(next)}.` : "On. Nothing is planned yet."); } },
       autoOff: async () => { if (await auto("/auto", { on: false })) toast("Automatic reposts are off."); },
       connect: async () => { const r = await work(() => call("/x/connect")); if (r) connectSheet(r.url); },
       leave: () => setTimeout(() => sheet(""), 300),
@@ -533,6 +629,14 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     root.addEventListener("change", async (e) => {
       const el = e.target;
       if (["type", "tag", "sort"].includes(el.id)) { view.all = false; drawLibrary(); }
+      else if (el.dataset.when) { draft[el.dataset.when].times[+el.dataset.i] = el.value; if ($("sum")) $("sum").innerHTML = sums(); }
+      else if (el.id === "which") openDay(el.value);
+      else if (/^(often|from)-/.test(el.id)) {
+        const [what, t] = el.id.split("-"), d = draft[t];
+        d[what] = el.value;
+        if (what === "often" && d.from >= add(S.today, +el.value || 1)) d.from = S.today;
+        redraw();
+      }
       else if (el.id === "file" && el.files[0]) {
         const f = el.files[0];
         await work(async () => {
