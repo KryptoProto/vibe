@@ -897,11 +897,11 @@ const sync = () => run(async () => {
 $('login').onsubmit = (e) => {
   e.preventDefault();
   run(async () => {
-    const r = await fetch(SERVER + '/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({username: $('user').value, password: $('pass').value})});
+    const r = await fetch(SERVER + '/login', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({username: $('user').value, password: $('pass').value, device: Gate.device && Gate.device()})});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) return gate(says[d.error] ? says[d.error](d) : 'The server had a problem. Try again in a minute.');
     token = d.token; $('pass').value = '';
-    Gate.save(token);
+    Gate.save(token, d.device);
     await show();
   });
 };
