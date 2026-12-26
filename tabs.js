@@ -5,6 +5,7 @@
      colour           optional, if the top of the page isn't its background colour */
 (() => {
   const ICONS = {
+    film: '<rect width="28" height="28" rx="7" fill="#f5a9b8"/><rect x="4.8" y="7" width="18.4" height="14" rx="4" fill="#14161d"/><path d="M11.8 10.7v6.6l5.7-3.3z" fill="#5bcefa"/>',
     chart: '<rect width="28" height="28" rx="7" fill="#0a0c11"/><path d="M5 20.5l5.5-5 4 3L21 9.5" fill="none" stroke="#5bcefa" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21.5" cy="8.7" r="3" fill="#f5a9b8"/>',
     camera: '<rect width="28" height="28" rx="7" fill="#f1edea"/><g fill="none" stroke="#0a090b" stroke-width="1.9" stroke-linejoin="round"><circle cx="14" cy="14" r="9"/><path d="M11.4 9.5h10.3M16.6 9.5l5.2 9M19.2 14l-5.2 9M16.6 18.5H6.3M11.4 18.5l-5.2-9M8.8 14L14 5"/></g>',
     chain: '<rect width="28" height="28" rx="7" fill="#ac66cc"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M12.2 15.8a4.2 4.2 0 0 0 6 0l3-3a4.2 4.2 0 0 0-6-6l-1.2 1.2"/><path d="M15.8 12.2a4.2 4.2 0 0 0-6 0l-3 3a4.2 4.2 0 0 0 6 6l1.2-1.2"/></g>',
