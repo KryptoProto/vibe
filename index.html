@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a0c11">
-<meta name="site-version" content="2026-12-26.2">
+<meta name="site-version" content="2026-12-26.3">
 <script>window.SITE_UPDATE = { files: ["reminders.js", "reposts.js", "clicks.js", "planner.js", "manifest.webmanifest"] };</script>
 <title>Loading…</title>
 <meta name="apple-mobile-web-app-title" content="Dashboard">
@@ -80,6 +80,7 @@ site-tabs { z-index: 11; }
 .duo b { font-weight: 600; color: var(--blue); }
 .duo b.is-down { color: var(--pink); }
 
+@media (min-width: 1100px) { .duo { grid-template-columns: repeat(4, auto); gap: 32px 64px; justify-content: space-between; } .duo .num { font-size: 46px; } }
 .part { margin-top: 88px; min-width: 0; }
 .hero + .part { margin-top: 52px; }
 .pair { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 0 72px; }
@@ -106,6 +107,17 @@ h2 { font-size: 26px; font-weight: 700; font-stretch: 108%; letter-spacing: -.02
 select { padding: 9px 14px; background: var(--lift); border: 1.5px solid var(--edge); border-radius: 99px; font-size: 15px; font-weight: 550; }
 select option { background: var(--lift); }
 
+.posts-say { margin-top: 18px; max-width: 68ch; color: var(--soft); }
+.posts-say strong { color: var(--white); font-weight: 600; }
+.posts { list-style: none; margin: 18px 0 0; padding: 0; }
+.posts li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 28px; padding: 15px 0; border-top: 1px solid var(--rule); }
+.posts a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--white); font-weight: 500; text-decoration: none; }
+.posts a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.posts b { font-size: 26px; font-weight: 700; font-stretch: 108%; letter-spacing: -.03em; line-height: 1.1; text-align: right; font-variant-numeric: tabular-nums; }
+.posts li:first-child b { color: var(--pink); }
+.posts p { grid-column: 1 / -1; font-size: 14px; color: var(--soft); }
+.more { margin-top: 6px; padding: 10px 20px; border: 1.5px solid var(--edge); background: none; border-radius: 99px; font-weight: 550; }
+.more:hover { background: var(--lift); }
 .scroll { overflow-x: auto; margin-top: 14px; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th { padding: 8px 0 8px 18px; text-align: right; font-size: 14px; font-weight: 400; color: var(--soft); white-space: nowrap; }
@@ -134,6 +146,7 @@ td:first-child { font-weight: 600; }
   body { font-size: 15px; } .wrap { padding: 0 18px; } .top .wrap { gap: 6px 16px; padding-top: 10px; padding-bottom: 10px; }
   .ranges { order: 3; width: 100%; } .ranges button { flex: 1; min-width: 0; } .acts { gap: 16px; }
   .hero { padding-top: 22px; } .count small { display: block; margin: 10px 0 0 .1em; } .say { margin-top: 16px; }   .duo { grid-template-columns: 1fr; gap: 24px; margin-top: 52px; } .part { margin-top: 60px; } h2 { font-size: 23px; } th, td { padding-left: 12px; }
+  #months :is(th, td):not(:first-child) { padding-left: 8px; } #months th { font-size: 13px; }
   .gate { padding: 18px; }
   /* the views take the name's place, next to the site menu button */
   .who { display: none; } .plain { min-height: 44px; }
@@ -190,12 +203,22 @@ td:first-child { font-weight: 600; }
   <dl class="duo">
     <div><dt>Impressions</dt><dd><span class="num" data-draw="views">—</span><p><b data-draw="views-change">—</b> <span data-draw="views-note"></span></p></dd></div>
     <div><dt>Followers per 1,000 impressions</dt><dd><span class="num" data-draw="rate">—</span><p><b data-draw="rate-change">—</b> <span data-draw="rate-note"></span></p></dd></div>
+    <div><dt>Profile visits that led to a follow</dt><dd><span class="num" data-draw="visits">—</span><p><b data-draw="visits-change">—</b> <span data-draw="visits-note"></span></p></dd></div>
+    <div><dt>Engagement rate</dt><dd><span class="num" data-draw="engaged">—</span><p><b data-draw="engaged-change">—</b> <span data-draw="engaged-note"></span></p></dd></div>
   </dl>
+
+  <section class="part" id="top-posts">
+    <div class="head"><div><h2><label for="post-sort">Your top posts</label></h2><p class="fx-sub" data-draw="postsSpan">—</p></div>
+      <select id="post-sort"><option value="follows">New follows</option><option value="views">Impressions</option><option value="per">Follows per 1,000 impressions</option><option value="rate">Engagement rate</option></select></div>
+    <p class="posts-say" data-draw="postsSay"></p>
+    <ol class="posts" data-draw="topPosts"></ol>
+    <button type="button" class="more" id="more-posts" hidden></button>
+  </section>
 
   <div class="pair">
     <section class="part" id="activity">
       <div class="head"><div><h2><label for="metric">Daily activity</label></h2><p class="fx-sub">X analytics through <span data-draw="through">—</span></p></div>
-        <select id="metric"><option>Impressions</option><option>New follows</option><option>Unfollows</option><option>Profile visits</option><option>Likes</option><option>Engagements</option><option>Replies</option><option>Reposts</option><option>Bookmarks</option><option>Video views</option></select></div>
+        <select id="metric"><option>Impressions</option><option>New follows</option><option>Unfollows</option><option>Profile visits</option><option>Likes</option><option>Engagements</option><option>Replies</option><option>Reposts</option><option>Bookmarks</option><option>Video views</option><option>Video watch time</option><option>Video completion rate</option><option>Average watch time</option></select></div>
       <ul class="key below" data-draw="activityKey"></ul>
       <div class="fx-chart fx-mid" data-draw="activity"></div>
     </section>
@@ -215,7 +238,7 @@ td:first-child { font-weight: 600; }
   <div class="pair even">
     <section class="part" id="months">
       <h2>Month by month</h2>
-      <div class="scroll"><table><thead><tr><th>Month</th><th>Followers</th><th>Impressions</th><th>Per 1,000</th></tr></thead><tbody data-draw="months"></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th>Month</th><th>Followers</th><th>Impressions</th><th>Per 1,000</th><th>Engaged</th></tr></thead><tbody data-draw="months"></tbody></table></div>
     </section>
     <section class="part" id="best-days">
       <h2>Your biggest days</h2>
@@ -243,7 +266,7 @@ td:first-child { font-weight: 600; }
       </dl>
     </section>
   </div>
-  <footer class="foot"><p>Estimated totals count back from the first logged reading using daily follows and unfollows, so they may be off by a few. Imported days follow X's clock, 5 PM to 5 PM Mountain in winter. Line charts may not start at zero.</p></footer>
+  <footer class="foot"><p>Estimated totals count back from the first logged reading using daily follows and unfollows, so they may be off by a few. Imported days follow X's clock, 5 PM to 5 PM Mountain in winter. Post numbers come from your X exports, so they're as fresh as the last one. Line charts may not start at zero.</p></footer>
 </div>
 </main>
 <script>// https://d3js.org v7.9.2 Copyright 2010-2026 Mike Bostock
@@ -342,6 +365,17 @@ app.loader('analytics', {fn: ({answer}) => {
   }).sort((a, b) => a.date < b.date ? -1 : 1);
 }});
 // Counts back from the first logged reading. X's days end at midnight UTC, 7 hours ahead of Mountain Standard Time.
+// Posts and videos come as tab-separated rows at the end of the Dashboard tab, filled by a formula there.
+const packed = (settings, label) => settings.filter((s) => s.label === label).map((s) => s.value.split('\t'));
+app.calc('posts', {inputs: ['settings'], fn: (settings) => packed(settings, 'Post row').map(([date, link, views, likes, engagements, bookmarks, shares, follows, replies, reposts, visits, media, ...text]) => {
+  const v = Number(views), f = Number(follows), e = Number(engagements);
+  return {date, link, views: v, follows: f, media: media === 'Yes', text: text.join(' '), per: v ? f / v * 1000 : 0, rate: v ? e / v * 100 : 0};
+})});
+// The daily numbers with the video ones added to the same days.
+app.calc('activity', {inputs: ['analytics', 'settings'], fn: (analytics, settings) => {
+  const video = new Map(packed(settings, 'Video row').map((r) => [r[0], r.slice(1).map(Number)]));
+  return analytics.map((d) => { const [, minutes = 0, done = 0, seconds = 0] = video.get(d.date) || []; return {...d, 'Video watch time': minutes, 'Video completion rate': done * 100, 'Average watch time': seconds}; });
+}});
 app.calc('history', {inputs: ['analytics', 'readings'], fn: (analytics, readings) => {
   if (!readings.length) return [];
   const cut = new Date(Date.parse(readings[0].at + 'Z') + 7 * 36e5).toISOString().slice(0, 10);
@@ -582,7 +616,7 @@ app.draw('days', (el) => {
       d.weekday + ', ' + dayFmt(when(d.date + 'T00:00:00')) + (partial(d) ? ' (' + d.kind + ')' : '')))
     .on('pointerleave', tip.hide);
   if (x.step() > 34) svg.append('g').selectAll('text').data(shown).join('text').attr('class', 'hi').attr('x', (d) => bx(d) + bw / 2).attr('y', (d) => d.growth < 0 ? y(d.growth) + 15 : y(d.growth) - 7).attr('text-anchor', 'middle').text((d) => signed(d.growth));
-  const step = Math.ceil(52 / x.step());
+  const step = Math.ceil(64 / x.step());
   svg.append('g').selectAll('text').data(data.filter((d, i) => (data.length - 1 - i) % step === 0)).join('text').attr('x', (d) => Math.min(w - 20, x(d.date) + x.bandwidth() / 2)).attr('y', h - 6).attr('text-anchor', 'middle').text((d) => dayFmt(when(d.date + 'T00:00:00')));
 });
 
@@ -624,6 +658,9 @@ const headline = (name, source, sum, format) => {
 };
 headline('views', 'analytics', (v) => d3.sum(v, (d) => d.Impressions), int);
 headline('rate', 'analytics', (v) => d3.sum(v, (d) => d.net) / (d3.sum(v, (d) => d.Impressions) || 1) * 1000, one);
+const percent = (v) => one(v) + '%';
+headline('visits', 'analytics', (v) => d3.sum(v, (d) => d['New follows']) / (d3.sum(v, (d) => d['Profile visits']) || 1) * 100, percent);
+headline('engaged', 'analytics', (v) => d3.sum(v, (d) => d.Engagements) / (d3.sum(v, (d) => d.Impressions) || 1) * 100, percent);
 const day = (date) => dayFmt(when(date + 'T00:00:00'));
 value('span', 'startText'); value('span', 'startDay', day);
 // Hides a whole card when there is no imported data, and returns the rows when there is.
@@ -687,8 +724,10 @@ app.draw('history', (el) => {
     tip.show(x(d.x), y(d.n), int(d.n) + ' followers', d.sub);
   }).on('pointerleave', () => { ring.style('display', 'none'); tip.hide(); });
 });
+const UNITS = {'Video watch time': (v) => one(v) + ' minutes', 'Video completion rate': (v) => one(v) + '% watched to the end', 'Average watch time': (v) => one(v) + ' seconds'};
+const amount = (name, v, short) => UNITS[name] ? UNITS[name](v) : int(v) + (short ? '' : ' ' + name.toLowerCase());
 app.draw('activity', (el) => {
-  const every = imported(el);
+  const every = imported(el, 'activity');
   if (!every) return;
   const data = recent(every, (d) => +when(d.date + 'T00:00:00'));
   const name = document.getElementById('metric').value, t = data.map((d) => +when(d.date + 'T00:00:00'));
@@ -700,30 +739,72 @@ app.draw('activity', (el) => {
   svg.on('pointermove pointerdown', (e) => {
     const px = d3.pointer(e)[0], i = d3.leastIndex(t, (v) => Math.abs(x(v) - px));
     svg.selectAll('rect').style('opacity', (d, j) => j === i ? 1 : 0.45);
-    tip.show(x(t[i]), y(data[i][name]), int(data[i][name]) + ' ' + name.toLowerCase(), day(data[i].date));
+    tip.show(x(t[i]), y(data[i][name]), amount(name, data[i][name]), day(data[i].date));
   }).on('pointerleave', () => { svg.selectAll('rect').style('opacity', null); tip.hide(); });
 });
 document.getElementById('metric').onchange = () => app.render();
 app.draw('activityKey', (el) => {
-  const every = imported(el);
+  const every = imported(el, 'activity');
   if (!every) return;
   const name = document.getElementById('metric').value, data = recent(every, (d) => +when(d.date + 'T00:00:00')), peak = d3.greatest(data, (d) => d[name]);
   const item = (text, color) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', color); li.append(dot, text); el.append(li); };
   if (name === 'Unfollows') return item('Unfollows each day', 'var(--pink)');
   item(name + ' each day', 'var(--blue)');
-  if (peak[name] > 0) item('Highest: ' + int(peak[name]) + ' on ' + day(peak.date), 'var(--pink)');
+  if (peak[name] > 0) item('Highest: ' + amount(name, peak[name], true) + ' on ' + day(peak.date), 'var(--pink)');
 });
 app.draw('through', (el) => { const d = imported(el); el.textContent = d ? day(d[d.length - 1].date) : '—'; });
 const fill = (el, rows) => rows.forEach((cells) => { const tr = el.insertRow(); cells.forEach((c) => { tr.insertCell().textContent = c; }); });
 app.draw('months', (el) => {
   const data = imported(el);
-  if (data) fill(el, d3.rollups(data, (v) => [d3.sum(v, (d) => d.net), d3.sum(v, (d) => d.Impressions)], (d) => d.date.slice(0, 7))
-    .map(([m, [net, views]]) => [d3.utcFormat('%B')(when(m + '-01T00:00:00')), signed(net), int(views), views ? one(net / views * 1000) : '—']));
+  if (data) fill(el, d3.rollups(data, (v) => [d3.sum(v, (d) => d.net), d3.sum(v, (d) => d.Impressions), d3.sum(v, (d) => d.Engagements)], (d) => d.date.slice(0, 7)).reverse()
+    .map(([m, [net, views, engaged]]) => [d3.utcFormat(m.slice(0, 4) === data[data.length - 1].date.slice(0, 4) ? '%b' : '%b %Y')(when(m + '-01T00:00:00')), signed(net), int(views), views ? one(net / views * 1000) : '—', views ? percent(engaged / views * 100) : '—']));
 });
 app.draw('best', (el) => {
   const data = imported(el);
   if (data) fill(el, d3.sort(data, (d) => -d.net).slice(0, 5).map((d) => [d3.utcFormat('%a, %b %-d')(when(d.date + 'T00:00:00')), signed(d.net), int(d.Impressions)]));
 });
+
+// The posts from the chosen range, ranked by the picked number.
+const POSTS_FIRST = 5, FEW = 500;
+let allPosts = false;
+const ranked = (rows) => {
+  const by = document.getElementById('post-sort').value, now = recent(rows, (d) => +when(d.date + 'T00:00:00'));
+  // A handful of impressions can make any rate look huge.
+  const fair = by === 'per' || by === 'rate' ? now.filter((d) => d.views >= FEW) : now;
+  return {by, now, top: d3.sort(fair, (d) => -d[by], (d) => -d.views)};
+};
+app.draw('postsSpan', (el) => {
+  const rows = imported(el, 'posts');
+  if (!rows) return;
+  const {by, now} = ranked(rows), [from, to] = d3.extent(now, (d) => d.date);
+  el.textContent = int(now.length) + (now.length === 1 ? ' post' : ' posts and replies') + ', ' + (from === to ? day(from) : day(from) + ' to ' + day(to)) + (by === 'per' || by === 'rate' ? '. Ranked from those with at least ' + FEW + ' impressions.' : '.');
+});
+app.draw('postsSay', (el) => {
+  const rows = imported(el, 'posts');
+  if (!rows) return;
+  const {now} = ranked(rows), strong = (t) => { const b = document.createElement('strong'); b.textContent = t; return b; };
+  const part = (list, name) => list.length ? [name + ' average ', strong(one(d3.mean(list, (d) => d.follows)) + ' new follows'), ' and ' + int(Math.round(d3.mean(list, (d) => d.views))) + ' impressions. '] : [];
+  el.append(...part(now.filter((d) => d.media), 'Photos and videos'), ...part(now.filter((d) => !d.media), 'Text-only posts and replies'));
+});
+app.draw('topPosts', (el) => {
+  const rows = imported(el, 'posts');
+  if (!rows) return;
+  const {by, top} = ranked(rows), more = document.getElementById('more-posts');
+  const show = {follows: (d) => signed(d.follows), views: (d) => int(d.views), per: (d) => one(d.per), rate: (d) => percent(d.rate)}[by];
+  for (const d of top.slice(0, allPosts ? 25 : POSTS_FIRST)) {
+    const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'), p = document.createElement('p');
+    a.textContent = d.text || 'Post without words';
+    if (/^https:\/\/x\.com\//.test(d.link)) { a.href = d.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    b.textContent = show(d);
+    p.textContent = [day(d.date), by !== 'follows' && int(d.follows) + (d.follows === 1 ? ' new follow' : ' new follows'), by !== 'views' && int(d.views) + ' impressions', by !== 'rate' && percent(d.rate) + ' engagement'].filter(Boolean).join(' · ');
+    li.append(a, b, p); el.append(li);
+  }
+  if (!top.length) { const li = document.createElement('li'); li.textContent = 'No posts with enough impressions in this range.'; el.append(li); }
+  more.hidden = top.length <= POSTS_FIRST;
+  more.textContent = allPosts ? 'Show fewer' : 'Show ' + Math.min(25, top.length);
+});
+document.getElementById('post-sort').onchange = () => app.render();
+document.getElementById('more-posts').onclick = () => { allPosts = !allPosts; app.render(); };
 
 app.draw('rows', (el) => {
   const s = app.data('readings');
