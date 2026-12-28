@@ -222,11 +222,12 @@ button:disabled { opacity: .5; }
     function openSlots(from, days) {
       const out = [];
       for (let n = 0; n < days; n++) {
-        const date = plus(from, n);
-        for (const s of S.usual) {
-          const key = slotKey(date, s);
-          if (s.dow === dow(date) && !isRepost(s) && !past(date, s.time) && !S.skipped.includes(key) && !S.posts.some((p) => p.slot === key)) out.push({ ...s, date, key });
-        }
+        const date = plus(from, n), here = S.usual.filter((s) => s.dow === dow(date) && !isRepost(s)).map((s) => ({ ...s, date, key: slotKey(date, s) })).sort((a, b) => (a.time < b.time ? -1 : 1));
+        const free = here.filter((s) => !S.skipped.includes(s.key) && !S.posts.some((p) => p.slot === s.key));
+        // Clips planned or taken off here before the usual time was changed. Each still fills one of the day's places.
+        const now = here.map((s) => s.key), old = (key) => key.startsWith(date) && isClip({ title: key }) && !now.includes(key);
+        let filled = S.posts.filter((p) => p.date === date && !now.includes(p.slot) && (p.clip || old(p.slot || ""))).length + S.skipped.filter(old).length;
+        out.push(...free.filter((s) => !(isClip(s) && filled-- > 0) && !past(date, s.time)));
       }
       return out.sort((a, b) => (a.date + a.time < b.date + b.time ? -1 : 1));
     }
