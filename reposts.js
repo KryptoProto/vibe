@@ -1,5 +1,6 @@
 // The Reposts view: today's photos and videos, the schedule for the next two weeks, past reposts and every post.
 // Reposts.mount(element, { server, token, signedOut }) sets it up. load() gets the latest, clear() forgets everything.
+// The Plan view uses the same styles, so it reads Reposts.CSS.
 // All posts and numbers come from the server after sign in. None are kept in this file or on the device.
 window.Reposts = (() => {
   const CSS = `
@@ -677,5 +678,5 @@ select { width: 100%; height: 44px; padding: 0 8px 0 12px; background: var(--nig
     }
     return { load, clear };
   }
-  return { mount };
+  return { mount, CSS };
 })();

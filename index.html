@@ -186,7 +186,7 @@ td:first-child { font-weight: 600; }
 </div></header>
 <div id="reposts" hidden><section class="part" id="reminders"></section></div>
 <div class="wrap" id="clicks" hidden></div>
-<div class="wrap" id="plan" hidden></div>
+<div id="plan" hidden></div>
 <div class="wrap" id="followers">
   <p class="note" id="note" role="status" hidden></p>
   <div class="hero">
@@ -369,7 +369,7 @@ app.loader('analytics', {fn: ({answer}) => {
 const packed = (settings, label) => settings.filter((s) => s.label === label).map((s) => s.value.split('\t'));
 app.calc('posts', {inputs: ['settings'], fn: (settings) => packed(settings, 'Post row').map(([date, link, views, likes, engagements, bookmarks, shares, follows, replies, reposts, visits, media, ...text]) => {
   const v = Number(views), f = Number(follows), e = Number(engagements);
-  return {date, link, views: v, follows: f, media: media === 'Yes', text: text.join(' '), per: v ? f / v * 1000 : 0, rate: v ? e / v * 100 : 0};
+  return {date, link, views: v, likes: Number(likes), follows: f, media: media === 'Yes', text: text.join(' '), per: v ? f / v * 1000 : 0, rate: v ? e / v * 100 : 0};
 })});
 // The daily numbers with the video ones added to the same days.
 app.calc('activity', {inputs: ['analytics', 'settings'], fn: (analytics, settings) => {
@@ -835,6 +835,8 @@ const REPOSTS = "https://repost-picker.page-gate.workers.dev";
 const LINKS = "https://links-page.page-gate.workers.dev";
 // The server that keeps the planner's posts and ideas and sends their reminders.
 const PLANNER = "https://planner.page-gate.workers.dev";
+// The server of the Videos site. The planner only shows its small pictures.
+const VIDEOS = "https://clips.page-gate.workers.dev";
 const EMPTY = {log: [['Date', 'Time', 'Account', 'Followers', 'Following', 'Posts', 'Listed']], settings: []};
 let token = null, lastWidth = 0, working = false, again = false;
 const wait = (s) => s < 90 ? 'a minute' : s < 5400 ? Math.ceil(s / 60) + ' minutes' : Math.ceil(s / 3600) + ' hours';
@@ -903,7 +905,7 @@ if (location.hash === '#today') view = 'reposts';
 if (planAddress()) view = 'plan';
 const reposts = Reposts.mount($('reposts'), {server: REPOSTS, token: () => token, signedOut: () => { Gate.signOut(token); lock('Sign in again to see your picks.'); }});
 const clicks = Clicks.mount($('clicks'), {server: LINKS, token: () => token, signedOut: () => { Gate.signOut(token); lock('Sign in again to see your link clicks.'); }});
-const planner = Planner.mount($('plan'), {server: PLANNER, token: () => token, signedOut: () => { Gate.signOut(token); lock('Sign in again to see your planner.'); }});
+const planner = Planner.mount($('plan'), {server: PLANNER, videos: VIDEOS, results, token: () => token, signedOut: () => { Gate.signOut(token); lock('Sign in again to see your planner.'); }});
 // The site menu's update check runs this just before it reloads the page.
 window.beforeUpdate = () => planner.keep();
 function paint() {
@@ -929,6 +931,18 @@ function toToday() { go('reposts'); scrollTo(0, 0); }
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.open === 'today') toToday(); });
 addEventListener('hashchange', () => { if (location.hash === '#today') toToday(); else if (planAddress()) go('plan'); });
 
+// Each post's numbers, for the planner. They come with the follower numbers, so those are fetched once if they aren't here yet.
+async function results() {
+  if (!loaded) {
+    const mine = token, r = await fetch(SERVER + '/dashboard', {headers: {Authorization: 'Bearer ' + mine}});
+    if (!r.ok || token !== mine) return [];
+    numbers(await r.json());
+  }
+  const s = app.data('posts');
+  return s.status === 'ok' ? s.data : [];
+}
+function numbers(d) { loaded = true; app.load({log: d.log, settings: d.settings, analytics: d.analytics || []}); }
+
 async function show() {
   if (view === 'reposts') {
     $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard';
@@ -951,8 +965,7 @@ async function show() {
   const d = await r.json();
   $('gate').hidden = $('wait').hidden = true; $('page').hidden = false; document.title = 'Dashboard'; note('');
   tabs();
-  loaded = true;
-  app.load({log: d.log, settings: d.settings, analytics: d.analytics || []});
+  numbers(d);
 }
 
 async function run(job) {
