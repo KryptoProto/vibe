@@ -12,6 +12,9 @@
     weights: '<rect width="28" height="28" rx="7" fill="#c2553a"/><g fill="#fff"><rect x="8" y="12.6" width="12" height="2.8"/><rect x="6.6" y="7.5" width="4" height="13" rx="1.6"/><rect x="17.4" y="7.5" width="4" height="13" rx="1.6"/><rect x="3.6" y="10" width="2.6" height="8" rx="1.3"/><rect x="21.8" y="10" width="2.6" height="8" rx="1.3"/></g>',
     sparkle: '<rect width="28" height="28" rx="7" fill="#f5a9b8"/><path d="M12.5 5.5c.9 5.2 2.8 7.1 8 8-5.2.9-7.1 2.8-8 8-.9-5.2-2.8-7.1-8-8 5.2-.9 7.1-2.8 8-8z" fill="#a8124b"/><path d="M21 17c.4 2.2 1.2 3 3.4 3.4-2.2.4-3 1.2-3.4 3.4-.4-2.2-1.2-3-3.4-3.4 2.2-.4 3-1.2 3.4-3.4z" fill="#a8124b"/>',
     route: '<rect width="28" height="28" rx="7" fill="#fff"/><path d="M7 22.5h9.5a3.8 3.8 0 0 0 0-7.6H11" fill="none" stroke="#2fa9dc" stroke-width="3" stroke-linecap="round"/><path d="M11 4a5 5 0 0 1 5 5c0 3.2-5 7.2-5 7.2S6 12.2 6 9a5 5 0 0 1 5-5z" fill="#b3175a"/><circle cx="11" cy="9" r="1.9" fill="#fff"/>',
+    clapper: '<rect width="28" height="28" rx="7" fill="#5bcefa"/><rect x="5" y="12.6" width="18" height="10" rx="2" fill="#14161d"/><path d="M4.6 8.9L21.8 5l.9 3.9-17.2 3.9z" fill="#14161d"/><path d="M8.6 8l2.6 3.2M13.4 6.9l2.6 3.2M18.2 5.8l2.6 3.2" stroke="#fff" stroke-width="1.8"/><path d="M12 15.2v4.8l4.2-2.4z" fill="#f5a9b8"/>',
+    badge: '<rect width="28" height="28" rx="7" fill="#ff9468"/><path d="M9 3.5l5 6 5-6" fill="none" stroke="#131215" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><rect x="6.5" y="9.5" width="15" height="14" rx="2.6" fill="#131215"/><circle cx="14" cy="14.4" r="2.4" fill="#f1edea"/><path d="M9.8 20.6a4.2 3.4 0 0 1 8.4 0z" fill="#f1edea"/>',
+    podium: '<rect width="28" height="28" rx="7" fill="#7a2ee0"/><path d="M10.5 11h7v12h-7z" fill="#f2c14e"/><path d="M4.5 15.5h6V23h-6zM17.5 17.5h6V23h-6z" fill="#fff"/><path d="M14 3.6l1 2.1 2.3.3-1.7 1.6.4 2.3-2-1.1-2 1.1.4-2.3-1.7-1.6 2.3-.3z" fill="#f2c14e"/>',
     download: '<defs><linearGradient id="s" x2="0" y2="1"><stop offset=".1" stop-color="#5bcefa"/><stop offset=".5" stop-color="#fff"/><stop offset=".9" stop-color="#f5a9b8"/></linearGradient></defs><rect width="28" height="28" rx="7" fill="#6a3f83"/><circle cx="14" cy="14" r="9.5" fill="url(#s)"/><path d="M14 8v9M9.8 13.6L14 17.8l4.2-4.2" fill="none" stroke="#2b1a55" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>',
   };
 
@@ -72,6 +75,12 @@ nav:has(+.update:not([hidden])){padding-bottom:12px}
 @media print{:host{display:none}}
 @media(prefers-reduced-motion:reduce){*,dialog[open],dialog::backdrop,.update[aria-busy=true] svg{transition:none;animation:none}}`;
 
+  /* The shoot planner keeps a copy of this file and allows no inline styles or plain HTML strings, so both go in the strict way.
+     Everything in the HTML is written here, apart from names and addresses, which parse() has cleaned. */
+  const policy = window.trustedTypes ? trustedTypes.createPolicy("site-menu", { createHTML: (text) => text }) : { createHTML: (text) => text };
+  let sheet = null;
+  try { sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); } catch { sheet = null; }
+
   const script = document.currentScript;
   const font = new FontFace("Site Tabs", `url(${new URL("mona-sans.woff2", script.src)})`, { weight: "200 900" });
   document.fonts.add(font);
@@ -97,7 +106,7 @@ nav:has(+.update:not([hidden])){padding-bottom:12px}
     const row = document.createElement("button"), said = document.createElement("p");
     row.type = "button";
     row.className = "update";
-    row.innerHTML = '<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M21.5 14a7.5 7.5 0 1 1-2.2-5.3L21.5 11M21.5 6v5h-5"/></svg><span></span>';
+    row.innerHTML = policy.createHTML('<svg viewBox="0 0 28 28" aria-hidden="true"><path d="M21.5 14a7.5 7.5 0 1 1-2.2-5.3L21.5 11M21.5 6v5h-5"/></svg><span></span>');
     said.className = "said";
     said.setAttribute("role", "status");
     const text = row.querySelector("span");
@@ -185,13 +194,15 @@ nav:has(+.update:not([hidden])){padding-bottom:12px}
       if (this.drawn === drawn) return this.paint();
       this.drawn = drawn;
       this.current = sites.find((s) => s.id === here || s.also.includes(here));
-      this.shadowRoot.innerHTML = `<style>${CSS}</style>` +
+      const strict = sheet && "adoptedStyleSheets" in this.shadowRoot;
+      if (strict) this.shadowRoot.adoptedStyleSheets = [sheet];
+      this.shadowRoot.innerHTML = policy.createHTML((strict ? "" : `<style>${CSS}</style>`) +
         '<button class="open" type="button" aria-label="Open the site menu" aria-haspopup="dialog"><i></i><i></i><i></i></button>' +
         '<dialog aria-label="My sites"><header>My sites<button class="close" type="button" aria-label="Close the site menu">' +
         '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></header><nav aria-label="My sites">' +
         sites.map((s) =>
           `<a href="https://${s.id}.alyxyeen.com/"${s === this.current ? ' aria-current="page"' : ""}>` +
-          `<svg viewBox="0 0 28 28" aria-hidden="true">${s.icon}</svg>${s.name}</a>`).join("") + "</nav></dialog>";
+          `<svg viewBox="0 0 28 28" aria-hidden="true">${s.icon}</svg>${s.name}</a>`).join("") + "</nav></dialog>");
       this.paint();
       const menu = this.shadowRoot.querySelector("dialog");
       let update = null;
