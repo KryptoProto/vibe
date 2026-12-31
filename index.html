@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a0c11">
-<meta name="site-version" content="2026-12-31.1">
+<meta name="site-version" content="2026-12-31.2">
 <script>window.SITE_UPDATE = { files: ["reminders.js", "reposts.js", "clicks.js", "planner.js", "manifest.webmanifest"] };</script>
 <title>Loading…</title>
 <meta name="apple-mobile-web-app-title" content="Dashboard">
@@ -141,6 +141,19 @@ td:first-child { font-weight: 600; }
 .gate form button:hover:not(:disabled) { background: var(--white); }
 .gate p { margin-top: 14px; min-height: 24px; font-size: 15px; color: var(--pink); }
 
+.wrap > .part:first-child { margin-top: 40px; }
+.tools { display: flex; flex-wrap: wrap; gap: 10px; }
+.tools input { min-width: 0; width: 220px; padding: 9px 16px; background: var(--lift); border: 1.5px solid var(--edge); border-radius: 99px; font-size: 15px; }
+.tools input::placeholder { color: var(--soft); }
+.grid :is(th, td):first-child, .grid td.text, .grid th.text { text-align: left; padding-left: 0; }
+.grid td.text { padding-left: 18px; white-space: normal; min-width: 240px; max-width: 460px; font-weight: 400; }
+.grid td.text a { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; color: var(--white); text-decoration: none; }
+.grid td.text a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.grid td a.open { color: var(--blue); font-weight: 600; text-decoration: none; }
+.grid td.up { color: var(--blue); } .grid td.down { color: var(--pink); }
+.duo.tight { margin-top: 36px; }
+@media (max-width: 620px) { .tools { width: 100%; } .tools input { flex: 1 1 100%; } .tools select { flex: 1 1 40%; min-width: 0; } .views { flex-wrap: wrap; gap: 0 20px; } .grid td.text { min-width: 170px; } .duo.tight { grid-template-columns: 1fr 1fr; gap: 24px 20px; margin-top: 32px; } .duo.tight .num { font-size: 30px; } }
+
 @media (max-width: 920px) { .pair, .even { grid-template-columns: minmax(0, 1fr); } .part { margin-top: 68px; } }
 @media (max-width: 620px) {
   body { font-size: 15px; } .wrap { padding: 0 18px; } .top .wrap { gap: 6px 16px; padding-top: 10px; padding-bottom: 10px; }
@@ -174,7 +187,7 @@ td:first-child { font-weight: 600; }
 <main id="page" hidden>
 <header class="top"><div class="wrap">
   <h1 class="who" id="who">@<span data-draw="account">—</span></h1>
-  <nav class="views" id="views" aria-label="View"><button type="button" data-view="followers">Followers</button><button type="button" data-view="reposts">Reposts</button><button type="button" data-view="clicks">Link clicks</button><button type="button" data-view="plan">Plan</button></nav>
+  <nav class="views" id="views" aria-label="View"><button type="button" data-view="followers">Followers</button><button type="button" data-view="insights">Insights</button><button type="button" data-view="posts">Posts</button><button type="button" data-view="videos">Videos</button><button type="button" data-view="reposts">Reposts</button><button type="button" data-view="clicks">Link clicks</button><button type="button" data-view="plan">Plan</button></nav>
   <div class="ranges" id="ranges" role="group" aria-label="Date range">
     <button type="button" data-days="7" aria-label="7 days">7D</button>
     <button type="button" data-days="30" aria-label="30 days">30D</button>
@@ -187,6 +200,62 @@ td:first-child { font-weight: 600; }
 <div id="reposts" hidden><section class="part" id="reminders"></section></div>
 <div class="wrap" id="clicks" hidden></div>
 <div id="plan" hidden></div>
+<div class="wrap" id="insights" hidden>
+  <section class="part" id="compare">
+    <div class="head"><div><h2 data-draw="compareTitle">Last 30 days</h2><p class="fx-sub">X analytics through <span data-draw="compareThrough">—</span></p></div></div>
+    <div class="scroll"><table class="grid"><thead><tr><th>Metric</th><th class="text"></th><th class="text"></th><th>Change</th></tr></thead><tbody data-draw="compare"></tbody></table></div>
+  </section>
+  <div class="pair even">
+    <section class="part" id="media-split">
+      <div class="head"><div><h2>Photos and videos vs text</h2><p class="fx-sub" data-draw="splitSub">—</p></div></div>
+      <div class="scroll"><table class="grid"><thead><tr><th>Average per post</th><th>With photo or video</th><th>Text only</th></tr></thead><tbody data-draw="split"></tbody></table></div>
+    </section>
+    <section class="part" id="top-ten">
+      <div class="head"><div><h2>Top 10 posts by new follows</h2><p class="fx-sub" data-draw="topTenSub">—</p></div></div>
+      <ol class="posts" data-draw="topTen"></ol>
+    </section>
+  </div>
+  <section class="part" id="all-months">
+    <div class="head"><div><h2>Month by month</h2><p class="fx-sub">Every month of X analytics, newest first</p></div></div>
+    <div class="scroll"><table class="grid"><thead><tr><th>Month</th><th>Impressions</th><th>New follows</th><th>Unfollows</th><th>Net follows</th><th>Profile visits</th><th>Engagements</th><th>Per 1,000</th><th>Visit to follow</th><th>Engagement rate</th></tr></thead><tbody data-draw="monthsAll"></tbody></table></div>
+  </section>
+</div>
+<div class="wrap" id="posts" hidden>
+  <section class="part" id="post-list">
+    <div class="head"><div><h2>All posts</h2><p class="fx-sub" data-draw="postListSub">—</p></div>
+      <div class="tools">
+        <input type="search" id="post-find" placeholder="Search posts" aria-label="Search posts">
+        <select id="post-kind" aria-label="Kind of post"><option value="all">All posts</option><option value="media">Photos and videos</option><option value="text">Text only</option></select>
+        <select id="post-order" aria-label="Sort posts"><option value="date">Newest</option><option value="views">Impressions</option><option value="follows">New follows</option><option value="likes">Likes</option><option value="rate">Engagement rate</option><option value="per">Follows per 1,000</option></select>
+      </div></div>
+    <dl class="duo tight">
+      <div><dt>Posts</dt><dd><span class="num" data-draw="plCount">—</span><p data-draw="plCountNote"></p></dd></div>
+      <div><dt>Impressions</dt><dd><span class="num" data-draw="plViews">—</span><p data-draw="plViewsNote"></p></dd></div>
+      <div><dt>New follows</dt><dd><span class="num" data-draw="plFollows">—</span><p data-draw="plFollowsNote"></p></dd></div>
+      <div><dt>Engagement rate</dt><dd><span class="num" data-draw="plRate">—</span><p data-draw="plRateNote"></p></dd></div>
+    </dl>
+    <div class="scroll"><table class="grid"><thead><tr><th>Date</th><th class="text">Post</th><th>Impressions</th><th>Likes</th><th>Replies</th><th>Reposts</th><th>Bookmarks</th><th>New follows</th><th>Profile visits</th><th>Engaged</th></tr></thead><tbody data-draw="postTable"></tbody></table></div>
+    <button type="button" class="more" id="more-rows" hidden></button>
+  </section>
+</div>
+<div class="wrap" id="videos" hidden>
+  <dl class="duo tight">
+    <div><dt>Video views</dt><dd><span class="num" data-draw="vViews">—</span><p><b data-draw="vViews-change">—</b> <span data-draw="vViews-note"></span></p></dd></div>
+    <div><dt>Watch time</dt><dd><span class="num" data-draw="vMinutes">—</span><p><b data-draw="vMinutes-change">—</b> <span data-draw="vMinutes-note"></span></p></dd></div>
+    <div><dt>Watched to the end</dt><dd><span class="num" data-draw="vDone">—</span><p><b data-draw="vDone-change">—</b> <span data-draw="vDone-note"></span></p></dd></div>
+    <div><dt>Average watch time</dt><dd><span class="num" data-draw="vSeconds">—</span><p><b data-draw="vSeconds-change">—</b> <span data-draw="vSeconds-note"></span></p></dd></div>
+  </dl>
+  <section class="part" id="video-days">
+    <div class="head"><div><h2><label for="v-metric">Video each day</label></h2><p class="fx-sub">X analytics through <span data-draw="videoThrough">—</span></p></div>
+      <select id="v-metric"><option value="views">Video views</option><option value="minutes">Watch time</option><option value="done">Watched to the end</option><option value="seconds">Average watch time</option></select></div>
+    <ul class="key below" data-draw="videoKey"></ul>
+    <div class="fx-chart fx-mid" data-draw="videoChart"></div>
+  </section>
+  <section class="part" id="clips">
+    <div class="head"><div><h2>Your uploads</h2><p class="fx-sub" data-draw="clipsSub">—</p></div></div>
+    <div class="scroll"><table class="grid"><thead><tr><th>Uploaded</th><th>Views</th><th>Length</th><th>Studio</th></tr></thead><tbody data-draw="clipTable"></tbody></table></div>
+  </section>
+</div>
 <div class="wrap" id="followers">
   <p class="note" id="note" role="status" hidden></p>
   <div class="hero">
@@ -369,7 +438,8 @@ app.loader('analytics', {fn: ({answer}) => {
 const packed = (settings, label) => settings.filter((s) => s.label === label).map((s) => s.value.split('\t'));
 app.calc('posts', {inputs: ['settings'], fn: (settings) => packed(settings, 'Post row').map(([date, link, views, likes, engagements, bookmarks, shares, follows, replies, reposts, visits, media, ...text]) => {
   const v = Number(views), f = Number(follows), e = Number(engagements);
-  return {date, link, views: v, likes: Number(likes), follows: f, media: media === 'Yes', text: text.join(' '), per: v ? f / v * 1000 : 0, rate: v ? e / v * 100 : 0};
+  return {date, link, views: v, likes: Number(likes), follows: f, media: media === 'Yes', text: text.join(' '), per: v ? f / v * 1000 : 0, rate: v ? e / v * 100 : 0,
+    engagements: e, bookmarks: Number(bookmarks), shares: Number(shares), replies: Number(replies), reposts: Number(reposts), visits: Number(visits)};
 })});
 // The daily numbers with the video ones added to the same days.
 app.calc('activity', {inputs: ['analytics', 'settings'], fn: (analytics, settings) => {
@@ -806,6 +876,169 @@ app.draw('topPosts', (el) => {
 document.getElementById('post-sort').onchange = () => app.render();
 document.getElementById('more-posts').onclick = () => { allPosts = !allPosts; app.render(); };
 
+// The Insights, Posts and Videos views. They use the same numbers as Followers.
+app.calc('videos', {inputs: ['settings'], fn: (settings) => packed(settings, 'Video row').map(([date, views, minutes, done, seconds]) => ({date, views: Number(views) || 0, minutes: Number(minutes) || 0, done: (Number(done) || 0) * 100, seconds: Number(seconds) || 0})).sort((a, b) => a.date < b.date ? -1 : 1)});
+app.calc('clips', {inputs: ['settings'], fn: (settings) => packed(settings, 'Clip row').map(([date, views, seconds, link]) => ({date, views: Number(views) || 0, seconds: Number(seconds) || 0, link})).sort((a, b) => a.date < b.date ? 1 : -1)});
+const cell = (tr, text, cls) => { const td = tr.insertCell(); td.textContent = text; if (cls) td.className = cls; return td; };
+const span = () => range === 365 ? 'year' : range + ' days';
+const sums = (rows) => {
+  const s = (k) => d3.sum(rows, (d) => d[k]), views = s('Impressions'), follows = s('New follows'), visits = s('Profile visits'), engaged = s('Engagements');
+  return {Impressions: views, 'New follows': follows, Unfollows: s('Unfollows'), 'Net follows': s('net'), 'Profile visits': visits, Engagements: engaged,
+    'Follows per 1,000 impressions': views ? follows / views * 1000 : null, 'Profile visit to follow rate': visits ? follows / visits * 100 : null, 'Engagement rate': views ? engaged / views * 100 : null};
+};
+const RATES = {'Follows per 1,000 impressions': one, 'Profile visit to follow rate': percent, 'Engagement rate': percent};
+app.draw('compareTitle', (el) => { el.textContent = 'Last ' + span() + ' vs the ' + span() + ' before'; });
+app.draw('compareThrough', (el) => { const d = imported(el); el.textContent = d ? day(d[d.length - 1].date) : '—'; });
+app.draw('compare', (el) => {
+  const data = imported(el);
+  if (!data) return;
+  const head = el.closest('table').tHead.rows[0].cells;
+  head[1].textContent = range === 365 ? 'Last year' : 'Last ' + range + ' days'; head[2].textContent = range === 365 ? 'The year before' : 'The ' + range + ' before';
+  head[1].className = head[2].className = '';
+  const now = sums(data.slice(-range)), before = data.length >= range * 2 ? sums(data.slice(-range * 2, -range)) : null;
+  for (const name of Object.keys(now)) {
+    const tr = el.insertRow(), f = RATES[name] || int, a = now[name], b = before && before[name];
+    cell(tr, name); cell(tr, a == null ? '—' : f(a)); cell(tr, b == null ? '—' : f(b));
+    if (a == null || b == null) { cell(tr, '—'); continue; }
+    const d = a - b, bad = name === 'Unfollows' ? d > 0 : d < 0;
+    cell(tr, RATES[name] ? (d > 0 ? '+' : d < 0 ? '−' : '') + f(Math.abs(d)) : signed(Math.round(d)), d ? (bad ? 'down' : 'up') : '');
+  }
+});
+const inRange = (rows) => recent(rows, (d) => +when(d.date + 'T00:00:00'));
+app.draw('splitSub', (el) => { const rows = imported(el, 'posts'); if (rows) el.textContent = 'Posts and replies from the last ' + span(); });
+app.draw('split', (el) => {
+  const rows = imported(el, 'posts');
+  if (!rows) return;
+  const now = inRange(rows), groups = [now.filter((d) => d.media), now.filter((d) => !d.media)];
+  const lines = [['Posts', (g) => int(g.length)], ['New follows', (g) => one(d3.mean(g, (d) => d.follows))], ['Impressions', (g) => int(Math.round(d3.mean(g, (d) => d.views)))],
+    ['Likes', (g) => one(d3.mean(g, (d) => d.likes))], ['Engagement rate', (g) => percent(d3.sum(g, (d) => d.engagements) / (d3.sum(g, (d) => d.views) || 1) * 100)],
+    ['Follows per 1,000 impressions', (g) => one(d3.sum(g, (d) => d.follows) / (d3.sum(g, (d) => d.views) || 1) * 1000)]];
+  for (const [name, f] of lines) { const tr = el.insertRow(); cell(tr, name); groups.forEach((g) => cell(tr, g.length ? f(g) : '—')); }
+});
+app.draw('topTenSub', (el) => { const rows = imported(el, 'posts'); if (rows) el.textContent = 'From the last ' + span(); });
+app.draw('topTen', (el) => {
+  const rows = imported(el, 'posts');
+  if (!rows) return;
+  const top = d3.sort(inRange(rows).filter((d) => d.follows > 0), (d) => -d.follows, (d) => -d.views).slice(0, 10);
+  for (const d of top) {
+    const li = document.createElement('li'), a = document.createElement('a'), b = document.createElement('b'), p = document.createElement('p');
+    a.textContent = d.text || 'Post without words';
+    if (/^https:\/\/x\.com\//.test(d.link)) { a.href = d.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    b.textContent = signed(d.follows);
+    p.textContent = day(d.date) + ' · ' + int(d.views) + ' impressions · ' + one(d.per) + ' per 1,000';
+    li.append(a, b, p); el.append(li);
+  }
+  if (!top.length) { const li = document.createElement('li'); li.textContent = 'No posts brought new follows in this range.'; el.append(li); }
+});
+app.draw('monthsAll', (el) => {
+  const data = imported(el);
+  if (!data) return;
+  const RF = {'Follows per 1,000 impressions': one, 'Profile visit to follow rate': percent, 'Engagement rate': percent};
+  for (const [m, v] of d3.groups(data, (d) => d.date.slice(0, 7)).reverse()) {
+    const s = sums(v), tr = el.insertRow();
+    cell(tr, d3.utcFormat('%b %Y')(when(m + '-01T00:00:00')));
+    for (const k of ['Impressions', 'New follows', 'Unfollows', 'Net follows', 'Profile visits', 'Engagements']) cell(tr, k === 'Net follows' ? signed(s[k]) : int(s[k]));
+    for (const k of Object.keys(RF)) cell(tr, s[k] == null ? '—' : RF[k](s[k]));
+  }
+});
+
+// Posts: every post in the range, searched, filtered and sorted.
+const ROWS_FIRST = 25;
+let postRows = ROWS_FIRST;
+const listed = () => {
+  const s = app.data('posts');
+  if (s.status !== 'ok') return {all: [], rows: [], by: 'date'};
+  const find = document.getElementById('post-find').value.trim().toLowerCase(), kind = document.getElementById('post-kind').value, by = document.getElementById('post-order').value;
+  let rows = inRange(s.data).filter((d) => kind === 'all' || (kind === 'media') === d.media);
+  if (find) rows = rows.filter((d) => d.text.toLowerCase().includes(find));
+  const all = rows;
+  if (by === 'rate' || by === 'per') rows = rows.filter((d) => d.views >= FEW);
+  rows = by === 'date' ? [...rows].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0) : d3.sort(rows, (d) => -d[by], (d) => -d.views);
+  return {all, rows, by};
+};
+app.draw('postListSub', (el) => {
+  const rows = imported(el, 'posts');
+  if (!rows) return;
+  const {all, by} = listed();
+  el.textContent = int(all.length) + (all.length === 1 ? ' post' : ' posts and replies') + ' from the last ' + span() + (by === 'rate' || by === 'per' ? '. Ranked from those with at least ' + FEW + ' impressions.' : '.');
+});
+const plSum = (name, f, note) => {
+  app.draw(name, (el) => { const {all} = listed(); el.textContent = all.length ? f(all) : '—'; });
+  app.draw(name + 'Note', (el) => { const {all} = listed(); el.textContent = all.length ? note(all) : ''; });
+};
+plSum('plCount', (a) => int(a.length), (a) => int(a.filter((d) => d.media).length) + ' with a photo or video');
+plSum('plViews', (a) => int(d3.sum(a, (d) => d.views)), (a) => int(Math.round(d3.mean(a, (d) => d.views))) + ' per post');
+plSum('plFollows', (a) => int(d3.sum(a, (d) => d.follows)), (a) => one(d3.mean(a, (d) => d.follows)) + ' per post');
+plSum('plRate', (a) => percent(d3.sum(a, (d) => d.engagements) / (d3.sum(a, (d) => d.views) || 1) * 100), (a) => int(d3.sum(a, (d) => d.likes)) + ' likes in all');
+app.draw('postTable', (el) => {
+  const rows = imported(el, 'posts'), more = document.getElementById('more-rows');
+  if (!rows) return;
+  const list = listed().rows;
+  for (const d of list.slice(0, postRows)) {
+    const tr = el.insertRow();
+    cell(tr, d3.utcFormat('%b %-d')(when(d.date + 'T00:00:00')));
+    const td = tr.insertCell(), a = document.createElement('a');
+    td.className = 'text'; a.textContent = d.text || 'Post without words';
+    if (/^https:\/\/x\.com\//.test(d.link)) { a.href = d.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+    td.append(a);
+    [d.views, d.likes, d.replies, d.reposts, d.bookmarks].forEach((v) => cell(tr, int(v)));
+    cell(tr, d.follows ? signed(d.follows) : '0', d.follows ? 'up' : '');
+    cell(tr, int(d.visits)); cell(tr, percent(d.rate));
+  }
+  if (!list.length) { const tr = el.insertRow(), td = tr.insertCell(); td.colSpan = 10; td.className = 'text'; td.textContent = 'No posts match.'; }
+  more.hidden = list.length <= ROWS_FIRST;
+  more.textContent = postRows >= list.length ? 'Show fewer' : 'Show ' + Math.min(ROWS_FIRST, list.length - postRows) + ' more';
+});
+for (const id of ['post-kind', 'post-order']) document.getElementById(id).onchange = () => { postRows = ROWS_FIRST; app.render(); };
+document.getElementById('post-find').oninput = () => { postRows = ROWS_FIRST; app.render(); };
+document.getElementById('more-rows').onclick = () => { const n = listed().rows.length; postRows = postRows >= n ? ROWS_FIRST : postRows + ROWS_FIRST; app.render(); };
+
+// Videos.
+headline('vViews', 'videos', (v) => d3.sum(v, (d) => d.views), int);
+headline('vMinutes', 'videos', (v) => d3.sum(v, (d) => d.minutes), (n) => int(Math.round(n)) + ' min');
+headline('vDone', 'videos', (v) => d3.sum(v, (d) => d.done * d.views) / (d3.sum(v, (d) => d.views) || 1), percent);
+headline('vSeconds', 'videos', (v) => d3.sum(v, (d) => d.seconds * d.views) / (d3.sum(v, (d) => d.views) || 1), (n) => one(n) + 's');
+const VNAME = {views: 'Video views', minutes: 'Watch time', done: 'Watched to the end', seconds: 'Average watch time'};
+const vAmount = (k, v) => k === 'views' ? int(v) + ' views' : k === 'minutes' ? one(v) + ' minutes' : k === 'done' ? one(v) + '% watched to the end' : one(v) + ' seconds';
+app.draw('videoThrough', (el) => { const d = imported(el, 'videos'); el.textContent = d ? day(d[d.length - 1].date) : '—'; });
+app.draw('videoChart', (el) => {
+  const every = imported(el, 'videos');
+  if (!every) return;
+  const data = inRange(every), k = document.getElementById('v-metric').value, t = data.map((d) => +when(d.date + 'T00:00:00'));
+  const top = d3.max(data, (d) => d[k]) || 1;
+  const {svg, x, y} = frame(el, 240, 'Bar chart of daily ' + VNAME[k].toLowerCase(), [t[0] - 432e5, t[t.length - 1] + 432e5], top);
+  const bw = Math.max(1, (x(t[1] ?? t[0] + 864e5) - x(t[0])) * 0.72);
+  svg.append('g').selectAll('rect').data(data).join('rect').attr('x', (d, i) => x(t[i]) - bw / 2).attr('width', bw).attr('y', (d) => y(d[k])).attr('height', (d) => y(0) - y(d[k])).style('fill', (d) => d[k] === top ? 'var(--pink)' : 'var(--blue)');
+  const tip = tooltip(el);
+  svg.on('pointermove pointerdown', (e) => {
+    const px = d3.pointer(e)[0], i = d3.leastIndex(t, (v) => Math.abs(x(v) - px));
+    svg.selectAll('rect').style('opacity', (d, j) => j === i ? 1 : 0.45);
+    tip.show(x(t[i]), y(data[i][k]), vAmount(k, data[i][k]), day(data[i].date));
+  }).on('pointerleave', () => { svg.selectAll('rect').style('opacity', null); tip.hide(); });
+});
+app.draw('videoKey', (el) => {
+  const every = imported(el, 'videos');
+  if (!every) return;
+  const k = document.getElementById('v-metric').value, peak = d3.greatest(inRange(every), (d) => d[k]);
+  const item = (text, color) => { const li = document.createElement('li'), dot = document.createElement('i'); dot.style.setProperty('--c', color); li.append(dot, text); el.append(li); };
+  item(VNAME[k] + ' each day', 'var(--blue)');
+  if (peak && peak[k] > 0) item('Highest: ' + vAmount(k, peak[k]) + ' on ' + day(peak.date), 'var(--pink)');
+});
+document.getElementById('v-metric').onchange = () => app.render();
+const len = (s) => Math.floor(s / 60) + ':' + String(Math.round(s % 60)).padStart(2, '0');
+app.draw('clipsSub', (el) => { const rows = imported(el, 'clips'); if (rows) el.textContent = int(rows.length) + (rows.length === 1 ? ' video' : ' videos') + ', ' + int(d3.sum(rows, (d) => d.views)) + ' views in all'; });
+app.draw('clipTable', (el) => {
+  const rows = imported(el, 'clips');
+  if (!rows) return;
+  const best = d3.max(rows, (d) => d.views);
+  for (const d of rows) {
+    const tr = el.insertRow();
+    cell(tr, d3.utcFormat('%b %-d, %Y')(when(d.date + 'T00:00:00'))); cell(tr, int(d.views), d.views === best ? 'up' : ''); cell(tr, d.seconds ? len(d.seconds) : '—');
+    const td = tr.insertCell();
+    if (/^https:\/\/studio\.x\.com\//.test(d.link)) { const a = document.createElement('a'); a.href = d.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.className = 'open'; a.textContent = 'Open'; td.append(a); } else td.textContent = '—';
+  }
+});
+
 app.draw('rows', (el) => {
   const s = app.data('readings');
   el.replaceChildren();
@@ -897,9 +1130,9 @@ function remind() {
 }
 
 // These views share this page. The last one used opens next time. A reposts reminder opens Reposts, a planner reminder opens Plan.
-const VIEW = 'dashboard-view';
+const VIEW = 'dashboard-view', NUMBERS = ['followers', 'insights', 'posts', 'videos'];
 let view = 'followers', loaded = false;
-try { const last = localStorage.getItem(VIEW); if (last === 'reposts' || last === 'clicks' || last === 'plan') view = last; } catch {}
+try { const last = localStorage.getItem(VIEW); if (['reposts', 'clicks', 'plan', 'insights', 'posts', 'videos'].includes(last)) view = last; } catch {}
 const planAddress = () => /^#plan(-|$)/.test(location.hash);
 if (location.hash === '#today') view = 'reposts';
 if (planAddress()) view = 'plan';
@@ -912,11 +1145,12 @@ function paint() {
   $('clicks').hidden = view !== 'clicks';
   $('reposts').hidden = view !== 'reposts';
   $('plan').hidden = view !== 'plan';
-  $('followers').hidden = $('ranges').hidden = $('who').hidden = view !== 'followers';
+  for (const id of NUMBERS) $(id).hidden = view !== id;
+  $('ranges').hidden = $('who').hidden = !NUMBERS.includes(view);
   for (const b of $('views').children) b.setAttribute('aria-pressed', b.dataset.view === view);
 }
 function go(to) {
-  if (to !== view) { view = to; paint(); scrollTo(0, 0); if (view === 'followers' && loaded) app.render(); }
+  if (to !== view) { view = to; paint(); scrollTo(0, 0); if (NUMBERS.includes(view) && loaded) app.render(); }
   // The planner's screens have their own addresses. Leaving it drops them.
   if (view !== 'plan' && planAddress()) history.replaceState(null, '', location.pathname + location.search);
   try { localStorage.setItem(VIEW, view); } catch {}
@@ -1002,7 +1236,7 @@ $('login').onsubmit = (e) => {
 $('refresh').onclick = sync;
 $('signout').onclick = () => { lock(); Gate.signOut(); };
 document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
-addEventListener('resize', () => { if (innerWidth !== lastWidth && !$('page').hidden && view === 'followers') { lastWidth = innerWidth; app.render(); } });
+addEventListener('resize', () => { if (innerWidth !== lastWidth && !$('page').hidden && NUMBERS.includes(view)) { lastWidth = innerWidth; app.render(); } });
 setInterval(() => { if (!$('page').hidden && !document.hidden) sync(); }, 6e5);
 // Forgets the login this page kept on its own before it shared one.
 try { localStorage.removeItem('follower-page-login'); } catch {}
