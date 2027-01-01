@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0a0c11">
-<meta name="site-version" content="2026-12-31.2">
+<meta name="site-version" content="2027-01-01.1">
 <script>window.SITE_UPDATE = { files: ["reminders.js", "reposts.js", "clicks.js", "planner.js", "manifest.webmanifest"] };</script>
 <title>Loading…</title>
 <meta name="apple-mobile-web-app-title" content="Dashboard">
@@ -335,7 +335,7 @@ td:first-child { font-weight: 600; }
       </dl>
     </section>
   </div>
-  <footer class="foot"><p>Estimated totals count back from the first logged reading using daily follows and unfollows, so they may be off by a few. Imported days follow X's clock, 5 PM to 5 PM Mountain in winter. Post numbers come from your X exports, so they're as fresh as the last one. Line charts may not start at zero.</p></footer>
+  <footer class="foot"><p>Estimated totals count back from the first logged reading using daily follows and unfollows, so they may be off by a few. Imported days follow X's clock, 5 PM to 5 PM Mountain in winter. Post numbers are as fresh as the last report. A dash means a number hasn't come in yet. Line charts may not start at zero.</p></footer>
 </div>
 </main>
 <script>// https://d3js.org v7.9.2 Copyright 2010-2026 Mike Bostock
@@ -437,9 +437,10 @@ app.loader('analytics', {fn: ({answer}) => {
 // Posts and videos come as tab-separated rows at the end of the Dashboard tab, filled by a formula there.
 const packed = (settings, label) => settings.filter((s) => s.label === label).map((s) => s.value.split('\t'));
 app.calc('posts', {inputs: ['settings'], fn: (settings) => packed(settings, 'Post row').map(([date, link, views, likes, engagements, bookmarks, shares, follows, replies, reposts, visits, media, ...text]) => {
-  const v = Number(views), f = Number(follows), e = Number(engagements);
-  return {date, link, views: v, likes: Number(likes), follows: f, media: media === 'Yes', text: text.join(' '), per: v ? f / v * 1000 : 0, rate: v ? e / v * 100 : 0,
-    engagements: e, bookmarks: Number(bookmarks), shares: Number(shares), replies: Number(replies), reposts: Number(reposts), visits: Number(visits)};
+  // A blank means the number isn't known yet, which isn't the same as 0.
+  const known = (n) => n === '' ? null : Number(n), v = Number(views), f = known(follows), e = known(engagements);
+  return {date, link, views: v, likes: Number(likes), follows: f, media: media === 'Yes', text: text.join(' '), per: f == null ? null : v ? f / v * 1000 : 0, rate: e == null ? null : v ? e / v * 100 : 0,
+    engagements: e, bookmarks: Number(bookmarks), shares: Number(shares), replies: Number(replies), reposts: Number(reposts), visits: known(visits)};
 })});
 // The daily numbers with the video ones added to the same days.
 app.calc('activity', {inputs: ['analytics', 'settings'], fn: (analytics, settings) => {
@@ -840,7 +841,7 @@ let allPosts = false;
 const ranked = (rows) => {
   const by = document.getElementById('post-sort').value, now = recent(rows, (d) => +when(d.date + 'T00:00:00'));
   // A handful of impressions can make any rate look huge.
-  const fair = by === 'per' || by === 'rate' ? now.filter((d) => d.views >= FEW) : now;
+  const fair = now.filter((d) => d[by] != null && (by === 'views' || by === 'follows' || d.views >= FEW));
   return {by, now, top: d3.sort(fair, (d) => -d[by], (d) => -d.views)};
 };
 app.draw('postsSpan', (el) => {
@@ -853,7 +854,7 @@ app.draw('postsSay', (el) => {
   const rows = imported(el, 'posts');
   if (!rows) return;
   const {now} = ranked(rows), strong = (t) => { const b = document.createElement('strong'); b.textContent = t; return b; };
-  const part = (list, name) => list.length ? [name + ' average ', strong(one(d3.mean(list, (d) => d.follows)) + ' new follows'), ' and ' + int(Math.round(d3.mean(list, (d) => d.views))) + ' impressions. '] : [];
+  const part = (list, name) => list.length ? [name + ' average ', strong(one(d3.mean(list, (d) => d.follows) ?? 0) + ' new follows'), ' and ' + int(Math.round(d3.mean(list, (d) => d.views))) + ' impressions. '] : [];
   el.append(...part(now.filter((d) => d.media), 'Photos and videos'), ...part(now.filter((d) => !d.media), 'Text-only posts and replies'));
 });
 app.draw('topPosts', (el) => {
@@ -866,7 +867,7 @@ app.draw('topPosts', (el) => {
     a.textContent = d.text || 'Post without words';
     if (/^https:\/\/x\.com\//.test(d.link)) { a.href = d.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
     b.textContent = show(d);
-    p.textContent = [day(d.date), by !== 'follows' && int(d.follows) + (d.follows === 1 ? ' new follow' : ' new follows'), by !== 'views' && int(d.views) + ' impressions', by !== 'rate' && percent(d.rate) + ' engagement'].filter(Boolean).join(' · ');
+    p.textContent = [day(d.date), by !== 'follows' && d.follows != null && int(d.follows) + (d.follows === 1 ? ' new follow' : ' new follows'), by !== 'views' && int(d.views) + ' impressions', by !== 'rate' && d.rate != null && percent(d.rate) + ' engagement'].filter(Boolean).join(' · ');
     li.append(a, b, p); el.append(li);
   }
   if (!top.length) { const li = document.createElement('li'); li.textContent = 'No posts with enough impressions in this range.'; el.append(li); }
@@ -904,15 +905,17 @@ app.draw('compare', (el) => {
     cell(tr, RATES[name] ? (d > 0 ? '+' : d < 0 ? '−' : '') + f(Math.abs(d)) : signed(Math.round(d)), d ? (bad ? 'down' : 'up') : '');
   }
 });
+// A number per impression, from the posts where that number is known.
+const share = (rows, k) => { const g = rows.filter((d) => d[k] != null); return d3.sum(g, (d) => d[k]) / (d3.sum(g, (d) => d.views) || 1); };
 const inRange = (rows) => recent(rows, (d) => +when(d.date + 'T00:00:00'));
 app.draw('splitSub', (el) => { const rows = imported(el, 'posts'); if (rows) el.textContent = 'Posts and replies from the last ' + span(); });
 app.draw('split', (el) => {
   const rows = imported(el, 'posts');
   if (!rows) return;
   const now = inRange(rows), groups = [now.filter((d) => d.media), now.filter((d) => !d.media)];
-  const lines = [['Posts', (g) => int(g.length)], ['New follows', (g) => one(d3.mean(g, (d) => d.follows))], ['Impressions', (g) => int(Math.round(d3.mean(g, (d) => d.views)))],
-    ['Likes', (g) => one(d3.mean(g, (d) => d.likes))], ['Engagement rate', (g) => percent(d3.sum(g, (d) => d.engagements) / (d3.sum(g, (d) => d.views) || 1) * 100)],
-    ['Follows per 1,000 impressions', (g) => one(d3.sum(g, (d) => d.follows) / (d3.sum(g, (d) => d.views) || 1) * 1000)]];
+  const lines = [['Posts', (g) => int(g.length)], ['New follows', (g) => one(d3.mean(g, (d) => d.follows) ?? 0)], ['Impressions', (g) => int(Math.round(d3.mean(g, (d) => d.views)))],
+    ['Likes', (g) => one(d3.mean(g, (d) => d.likes))], ['Engagement rate', (g) => percent(share(g, 'engagements') * 100)],
+    ['Follows per 1,000 impressions', (g) => one(share(g, 'follows') * 1000)]];
   for (const [name, f] of lines) { const tr = el.insertRow(); cell(tr, name); groups.forEach((g) => cell(tr, g.length ? f(g) : '—')); }
 });
 app.draw('topTenSub', (el) => { const rows = imported(el, 'posts'); if (rows) el.textContent = 'From the last ' + span(); });
@@ -952,8 +955,8 @@ const listed = () => {
   let rows = inRange(s.data).filter((d) => kind === 'all' || (kind === 'media') === d.media);
   if (find) rows = rows.filter((d) => d.text.toLowerCase().includes(find));
   const all = rows;
-  if (by === 'rate' || by === 'per') rows = rows.filter((d) => d.views >= FEW);
-  rows = by === 'date' ? [...rows].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0) : d3.sort(rows, (d) => -d[by], (d) => -d.views);
+  if (by === 'rate' || by === 'per') rows = rows.filter((d) => d.views >= FEW && d[by] != null);
+  rows = by === 'date' ? [...rows].sort((a, b) => a.date < b.date ? 1 : a.date > b.date ? -1 : 0) : d3.sort(rows, (d) => -(d[by] ?? -1), (d) => -d.views);
   return {all, rows, by};
 };
 app.draw('postListSub', (el) => {
@@ -968,8 +971,8 @@ const plSum = (name, f, note) => {
 };
 plSum('plCount', (a) => int(a.length), (a) => int(a.filter((d) => d.media).length) + ' with a photo or video');
 plSum('plViews', (a) => int(d3.sum(a, (d) => d.views)), (a) => int(Math.round(d3.mean(a, (d) => d.views))) + ' per post');
-plSum('plFollows', (a) => int(d3.sum(a, (d) => d.follows)), (a) => one(d3.mean(a, (d) => d.follows)) + ' per post');
-plSum('plRate', (a) => percent(d3.sum(a, (d) => d.engagements) / (d3.sum(a, (d) => d.views) || 1) * 100), (a) => int(d3.sum(a, (d) => d.likes)) + ' likes in all');
+plSum('plFollows', (a) => int(d3.sum(a, (d) => d.follows)), (a) => one(d3.mean(a, (d) => d.follows) ?? 0) + ' per post');
+plSum('plRate', (a) => percent(share(a, 'engagements') * 100), (a) => int(d3.sum(a, (d) => d.likes)) + ' likes in all');
 app.draw('postTable', (el) => {
   const rows = imported(el, 'posts'), more = document.getElementById('more-rows');
   if (!rows) return;
@@ -982,8 +985,8 @@ app.draw('postTable', (el) => {
     if (/^https:\/\/x\.com\//.test(d.link)) { a.href = d.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
     td.append(a);
     [d.views, d.likes, d.replies, d.reposts, d.bookmarks].forEach((v) => cell(tr, int(v)));
-    cell(tr, d.follows ? signed(d.follows) : '0', d.follows ? 'up' : '');
-    cell(tr, int(d.visits)); cell(tr, percent(d.rate));
+    cell(tr, d.follows == null ? '—' : signed(d.follows), d.follows ? 'up' : '');
+    cell(tr, d.visits == null ? '—' : int(d.visits)); cell(tr, d.rate == null ? '—' : percent(d.rate));
   }
   if (!list.length) { const tr = el.insertRow(), td = tr.insertCell(); td.colSpan = 10; td.className = 'text'; td.textContent = 'No posts match.'; }
   more.hidden = list.length <= ROWS_FIRST;

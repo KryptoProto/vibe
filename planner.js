@@ -504,7 +504,7 @@ button:disabled { opacity: .5; }
     function doneSheet(p) {
       const r = resultOf(p), one = (v, t) => h("div", null, h("b", null, v), h("span", null, t));
       sheet(say(p.date, { weekday: "short", month: "short", day: "numeric" }) + ", " + hour(p.time), pic(p), h("p.why", null, nameOf(p)),
-        r ? h("div.stats", null, one(full(r.views), "Views"), r.likes != null ? one(full(r.likes), "Likes") : null, one(full(r.follows), "New follows"), one(r.rate.toFixed(1) + "%", "Engagement")) : h("p.soft", null, howItDid(p) + "."),
+        r ? h("div.stats", null, one(full(r.views), "Views"), r.likes != null ? one(full(r.likes), "Likes") : null, r.follows != null ? one(full(r.follows), "New follows") : null, r.rate != null ? one(r.rate.toFixed(1) + "%", "Engagement") : null) : h("p.soft", null, howItDid(p) + "."),
         p.caption ? h("p.full.gap", null, p.caption) : null,
         p.link ? h("a.btn.go", { href: p.link, target: "_blank", rel: "noopener" }, "Open on X") : button(".btn.go", "Add its link", () => postedSheet(p)),
         h("div.links", null, button(".link", "It didn't go out", () => run(async () => { await setStatus(p, "ready", ""); sheet(null); home(); })), button(".link", "Delete", () => drop(p, () => { sheet(null); home(); }))));
